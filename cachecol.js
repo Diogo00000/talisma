@@ -81,8 +81,8 @@ vec3 k=c.rgb*luz*(1.+b*.55)+b*vec3(.10,.09,.02)*c.a;gl_FragColor=vec4(k,c.a);}`;
 const NX = 9, NY = 46, PASSO = 1 / 120;
 
 export class Cachecol {
-  constructor(tela, { medidas }) {
-    Object.assign(this, { tela, medidas, banda: [0, 0, 0], alvo: 0, ativo: false, resto: 0, t: 0 });
+  constructor(tela, { medidas, pinta = textura, area = tela, haste = null }) {
+    Object.assign(this, { tela, medidas, pinta, area, haste, hy: 0, hv: 0, ang: 0, av: 0, quadro: 0, calmo: 0, banda: [0, 0, 0], alvo: 0, ativo: false, resto: 0, t: 0 });
     this.parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.gl = tela.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
     if (this.gl) this.prepara();
@@ -109,7 +109,7 @@ export class Cachecol {
     if (modelo === this.k && !forca) return;
     this.k = modelo; this.raz = this.m ? this.m.comp / this.m.larg : 0;
     if (!this.raz) return this.mede();
-    this.tex = textura(modelo, this.raz);
+    this.tex = this.pinta(modelo, this.raz);
     if (!this.gl) return this.plano();
     const g = this.gl; g.bindTexture(g.TEXTURE_2D, this.tx);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -117,28 +117,49 @@ export class Cachecol {
     for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
     this.desenha();
   }
+  // Enquanto espera pela queda não se vê nada
+  guarda() { this.espera = true; this.hy = 0; if (this.gl && this.P) { this.gl.clearColor(0, 0, 0, 0); this.gl.clear(this.gl.COLOR_BUFFER_BIT); } if (this.m) this.haste?.(this.m, -9999, 0); this.ciclo(); }
   mede() {
     const w = this.tela.clientWidth, h = this.tela.clientHeight;
     if (!w || !h) return;
     const d = Math.min(2, devicePixelRatio || 1);
     if (this.tela.width !== Math.round(w * d) || this.tela.height !== Math.round(h * d)) { this.tela.width = Math.round(w * d); this.tela.height = Math.round(h * d); }
-    const m = this.medidas(w, h), nova = [w, h, m.x, m.larg, m.comp].map(Math.round).join();
+    const m = this.medidas(w, h), nova = [w, h, m.x, m.larg, m.comp, m.y || 0].map(Math.round).join();
     if (nova !== this.med) {
       this.med = nova; this.m = m; this.W = w; this.H = h;
       const N = NX * NY; this.P = new Float32Array(N * 3); this.Q = new Float32Array(N * 3);
       this.dx = m.larg / (NX - 1); this.dy = m.comp / (NY - 1);
       for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
         const i = (y * NX + x) * 3;
-        this.P[i] = m.x + (x - (NX - 1) / 2) * this.dx * 0.95; this.P[i + 1] = -14 + y * this.dy; this.P[i + 2] = Math.sin(x * 1.5) * 9;
+        this.P[i] = m.x + (x - (NX - 1) / 2) * this.dx * 0.95; this.P[i + 1] = (m.y ?? -14) + this.hy + y * this.dy; this.P[i + 2] = Math.sin(x * 1.5) * (this.haste ? (y ? 5 : 0) : 9);
       }
       this.Q.set(this.P);
-      for (let k = 0; k < 150; k++) this.passo();
+      if (!this.hy) for (let k = 0; k < 150; k++) this.passo();
     }
     if (this.k && Math.abs(this.raz - this.m.comp / this.m.larg) > 0.02) this.poe(this.k, true);
+    if (this.porCair) return this.cai();
     if (this.gl) this.desenha(); else this.plano();
     this.ciclo();
   }
+  // Cai de cima, presa à haste, e fica a baloiçar
+  cai() {
+    this.espera = false; if (!this.m) return this.porCair = true;
+    this.porCair = false; if (this.parado) { this.med = ''; return this.mede(); }
+    this.hy = -(this.m.y + this.m.comp + 80); this.hv = 0; this.ang = 0.1; this.av = 0; this.calmo = 0; this.med = ''; this.mede();
+  }
+  // A haste é uma mola: desce, passa um pouco do sítio e inclina-se com o peso do tecido
+  segura() {
+    const { m, P, dx } = this, d = PASSO; let cx = 0; for (let x = 0; x < NX; x++) cx += P[((NY - 1) * NX + x) * 3] / NX;
+    const alvo = Math.max(-0.12, Math.min(0.12, -(cx - m.x) / m.comp * 0.35));
+    this.hv += (-this.hy * 62 - this.hv * 9) * d; const passou = this.hv * d; this.hy += passou; this.av += ((alvo - this.ang) * 45 - this.av * 5) * d; this.ang += this.av * d;
+    if (Math.abs(this.hy) < 0.05 && Math.abs(this.hv) < 0.5) this.hy = this.hv = 0;
+    // O tecido vem com a haste; só fica um bocadinho para trás
+    if (passou) for (let i = NX; i < NX * NY; i++) { const v = passou * (1 - 0.05 * (i / NX | 0) / NY); P[i * 3 + 1] += v; this.Q[i * 3 + 1] += v; }
+    const c = Math.cos(this.ang), s = Math.sin(this.ang);
+    for (let x = 0; x < NX; x++) { const u = (x - (NX - 1) / 2) * dx * 0.98; P[x * 3] = m.x + u * c; P[x * 3 + 1] = m.y + this.hy + u * s; P[x * 3 + 2] = 0; }
+  }
   passo() {
+    if (this.haste) this.segura();
     const { P, Q, dx, dy } = this, t = this.t += PASSO, g2 = 1500 * PASSO * PASSO;
     for (let i = NX; i < NX * NY; i++) {
       const k = i * 3, y = (i / NX | 0) / NY, vx = (P[k] - Q[k]) * 0.988, vy = (P[k + 1] - Q[k + 1]) * 0.988, vz = (P[k + 2] - Q[k + 2]) * 0.982;
@@ -168,7 +189,8 @@ export class Cachecol {
     }
   }
   desenha() {
-    if (!this.tex || !this.P) return;
+    if (!this.tex || !this.P || this.espera) return;
+    if (this.haste) this.haste(this.m, this.hy, this.ang);
     const { gl: g, P, dados: D } = this;
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
       const i = y * NX + x, k = i * 8, a = P.subarray(i * 3, i * 3 + 3);
@@ -183,11 +205,17 @@ export class Cachecol {
     for (const [x, y, s] of [[26, 16, 0.1], [20, 12, 0.1], [14, 8, 0.12]]) { g.uniform2f(this.u.desl, x, y); g.uniform1f(this.u.sombra, s); g.drawElements(g.TRIANGLES, this.n, g.UNSIGNED_SHORT, 0); }
     g.uniform2f(this.u.desl, 0, 0); g.uniform1f(this.u.sombra, 0); g.drawElements(g.TRIANGLES, this.n, g.UNSIGNED_SHORT, 0);
   }
+  // Volta a pintar o tecido (o contador muda a cada segundo) sem mexer na física
+  repinta() {
+    if (!this.gl || !this.raz || !this.tex) return; this.tex = this.pinta(this.k, this.raz);
+    const g = this.gl; g.bindTexture(g.TEXTURE_2D, this.tx); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, this.tex.tela);
+    if (!this.r) this.desenha();
+  }
   // Sem WebGL, mostra o cachecol direito
   plano() { if (!this.tex) return; const g = this.tela.getContext('2d'); if (!g) return; const d = this.tela.width / this.W; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, this.W, this.H); g.drawImage(this.tex.tela, this.m.x - this.m.larg / 2, 0, this.m.larg, this.m.comp); }
   mostra(sim) { this.ativo = sim; if (sim) this.mede(); this.ciclo(); }
   ciclo() {
-    const corre = this.ativo && !document.hidden && this.gl && this.P;
+    const corre = this.ativo && !this.espera && !document.hidden && this.gl && this.P;
     if (!corre) { cancelAnimationFrame(this.r); this.r = 0; return; }
     if (this.r) return;
     let antes = performance.now();
@@ -195,7 +223,9 @@ export class Cachecol {
       let d = Math.min(0.05, (agora - antes) / 1000) + this.resto; antes = agora;
       if (!this.parado || this.mao) while (d >= PASSO) { this.passo(); d -= PASSO; }
       this.resto = this.parado ? 0 : d; this.banda[2] += (this.alvo - this.banda[2]) * 0.16;
-      this.desenha(); this.r = requestAnimationFrame(f);
+      // Em repouso, metade dos quadros chega e poupa bateria
+      this.calmo = this.mao || this.hy ? 0 : this.calmo + 1; if (!this.haste || this.calmo < 400 || this.quadro++ % 2) this.desenha();
+      this.r = requestAnimationFrame(f);
     };
     this.r = requestAnimationFrame(f);
   }
@@ -209,7 +239,7 @@ export class Cachecol {
     return { i, x, y };
   }
   liga() {
-    const c = this.tela; let ini = null;
+    const c = this.area; let ini = null;
     const passa = e => {
       const p = this.perto(e);
       c.style.cursor = p ? (this.mao ? 'grabbing' : 'grab') : '';
@@ -217,7 +247,7 @@ export class Cachecol {
     };
     const larga = () => { this.mao = null; ini = null; };
     c.addEventListener('pointerdown', e => { const p = passa(e); if (!p || !this.gl) return; ini = { ...p, cx: e.clientX, cy: e.clientY }; if (p.i >= NX) this.mao = { i: p.i, x: p.x, y: p.y }; c.setPointerCapture(e.pointerId); });
-    c.addEventListener('pointermove', e => { if (this.mao) { const r = c.getBoundingClientRect(); this.mao.x = e.clientX - r.left; this.mao.y = e.clientY - r.top; } passa(e); });
+    c.addEventListener('pointermove', e => { if (this.mao) { const r = this.tela.getBoundingClientRect(); this.mao.x = e.clientX - r.left; this.mao.y = e.clientY - r.top; } passa(e); });
     c.addEventListener('pointerup', e => { const toque = ini && Math.hypot(e.clientX - ini.cx, e.clientY - ini.cy) < 8; larga(); if (toque) this.empurra(3); });
     c.addEventListener('pointercancel', larga); c.addEventListener('pointerleave', () => { if (!this.mao) larga(); });
   }

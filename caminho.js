@@ -1,7 +1,7 @@
 // O caminho da época, como uma linha de metro: casa à esquerda, fora à direita
 // Tudo se mede em relação à largura da coluna
-export const escala = w => Math.min(1.3, w / 148);
-export const posX = (j, w) => w / 2 + ({ casa: -42, fora: 42 }[j.onde] ?? -20) * escala(w);
+export const escala = w => Math.min(1.3, w / 172);
+export const posX = (j, w) => w / 2 - 6 * escala(w) + ({ casa: -42, fora: 42 }[j.onde] ?? -20) * escala(w);
 const CORES = { v: '#36d68a', e: '#cfdad3', d: '#ff6652' };
 
 // Vertical, diagonal a 45 graus, vertical

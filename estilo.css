@@ -58,8 +58,8 @@ main{padding-bottom:var(--nav)}
 #hAdv{font-size:104px;margin:2px 0 14px -3px}
 #hOnde{color:var(--mut);line-height:1.3}
 #hConta{font:900 46px/1 var(--tit);margin-top:22px;font-variant-numeric:tabular-nums}#hConta span{display:block;font:600 16px/1.3 "Sofia Sans",sans-serif;color:var(--mut)}
-.coluna{position:relative}#rolo{position:absolute;inset:0 0 0 -28px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#rolo::-webkit-scrollbar{display:none}
-#mapa{position:relative;--z:1;margin-left:28px}#caminho{position:absolute;inset:0;width:100%}#paragens{list-style:none;margin:0;padding:0}
+.coluna{position:relative}#rolo{position:absolute;inset:0 0 0 -28px;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}#rolo::-webkit-scrollbar{display:none}
+#mapa{position:relative;--z:1;margin-left:28px;overflow-x:clip;overflow-clip-margin:0}#caminho{position:absolute;inset:0;width:100%}#paragens{list-style:none;margin:0;padding:0}
 #paragens li{position:absolute;left:0;right:0;height:0}
 .stop{position:relative;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--la);background:#0b7d4c;color:#fff;flex:none;transition:transform .2s var(--mola)}
 .stop>svg{width:26px;height:26px}.stop em{display:none}
@@ -213,3 +213,12 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
 .ct th svg{width:22px;height:22px;vertical-align:-5px;margin-right:9px}
 .stop .lg{bottom:-11px;right:-12px}.stop:not(.x) .lg{bottom:-12px;right:-13px}.stop>svg{width:27px;height:27px}.stop.prox>svg{width:33px;height:33px}
 .chave>span>svg[class]{background:#fff;border-radius:50%;width:30px;height:30px;padding:5px}
+
+/* Galhardete: o texto do cartaz fica só para leitores de ecrã (e para quem não tiver WebGL) */
+#telaGalh{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#haste{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;z-index:1;pointer-events:none}#haste path{fill:none;stroke-linecap:round}#haste .corda{stroke:#e2b23c;stroke-width:2.5}#haste .vara{stroke:#c8932a;stroke-width:9}#haste circle{fill:#f0c659;stroke:#8f6313;stroke-width:1.5}
+#puxa{position:absolute;left:0;top:0;bottom:0;width:calc(62% - 28px);z-index:1;touch-action:none}#hPainel{z-index:2}#hPainel{position:relative}
+body:not(.semtecido) :is(#hQuando,#hVerbo,#hAdv,#hOnde){opacity:0}body:not(.semtecido) .cartaz{pointer-events:none}
+body:not(.semtecido) #hConta{position:absolute;margin:0;transform:translateX(-50%);white-space:nowrap;text-align:center}
+.baixo #hConta{font-size:34px}.baixo #hConta span{display:none}.semtecido #telaGalh,.semtecido #haste,.semtecido #puxa{display:none}
+@media(min-width:900px){#puxa{width:46%}}

@@ -1,5 +1,6 @@
-import { Cachecol, textura } from './cachecol.js?v=14';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=14';
+import { Cachecol, textura } from './cachecol.js?v=15';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=15';
+import { pintaGalhardete } from './galhardete.js?v=15';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -75,6 +76,40 @@ const avisa = (t, fica) => { $('aviso').textContent = t; $('aviso').hidden = !t;
 const capa = new Cachecol($('telaEntrada'), { medidas: (w, h) => w < 900 ? { x: w * 0.73, larg: w * 0.38, comp: h * 0.57 } : { x: w * 0.72, larg: Math.min(330, w * 0.22), comp: h * 0.92 } });
 capa.poe('leao');
 
+// ---------- Galhardete do próximo jogo ----------
+// Pendurado à esquerda do caminho: cai ao abrir a app e ao voltar ao Hoje, e puxa-se com o dedo como o cachecol
+let info = null;
+const galh = new Cachecol($('telaGalh'), {
+  area: $('puxa'), pinta: (_, raz) => pintaGalhardete(info, raz),
+  medidas: () => { // Entre a margem e o caminho: o contador fica por baixo
+    const c = document.querySelector('.coluna').offsetLeft, fundo = $('hPainel').offsetTop, largo = innerWidth >= 900, baixo = !largo && fundo < 440, larg = largo ? Math.min(330, c * 0.55) : c - 40, topo = $('bConta').offsetTop + 46;
+    const y = largo ? 112 : topo + 14, x = largo ? 40 + larg / 2 : c / 2 - 6, comp = Math.max(110, Math.min(larg * 1.95, fundo - y - (baixo ? 50 : largo ? 120 : 84)));
+    $('v-hoje').classList.toggle('baixo', baixo); const k = $('hConta').style;
+    k.left = x + 'px'; k.top = y + comp + 8 + 'px';
+    return { x, y, larg, comp };
+  },
+  haste: (m, hy, ang) => {
+    const H = $('haste'), l = m.larg / 2 + 7; if (H.k !== m.larg + '|' + m.y) { H.k = m.larg + '|' + m.y; const [corda, vara, a, b] = H.children; corda.setAttribute('d', `M${-l} 0L0 ${-m.y - 14}L${l} 0`); vara.setAttribute('d', `M${-l} 0H${l}`); a.setAttribute('cx', -l); b.setAttribute('cx', l); }
+    H.style.transform = `translate(${m.x}px,${m.y + hy}px) rotate(${ang}rad)`;
+  }
+});
+if (!galh.gl) document.body.classList.add('semtecido');
+document.fonts.ready.then(() => galh.repinta());
+let caiu = false, tCai; galh.guarda();
+function mostraGalh(j) {
+  const k = [j?.id, j?.adv, j?.comp].join(), quando = $('hQuando').textContent; if (info?.k === k && info.quando === quando) return;
+  const outro = info?.k !== k;
+  info = { k, quando, adv: j ? j.adv : '', comp: j ? j.comp : '', est: j ? recinto(j) || '' : '' };
+  if (galh.tex) galh.repinta(); else galh.poe('jogo');
+  if (caiu && outro) deixaCair(); // Mudou o jogo: cai um galhardete novo
+}
+// Espera pelos registos, para cair já com o ecrã completo; se demorarem, cai na mesma
+function deixaCair(ja) {
+  clearTimeout(tCai); if (vista !== 'hoje' || !user) return galh.mostra(false);
+  if (!info || !(pronto || ja)) { tCai = setTimeout(deixaCair, 2500, true); return; }
+  caiu = true; galh.mostra(true); galh.cai();
+}
+
 // ---------- Vistas ----------
 // A entrada, o Hoje e os Palpites são ecrãs fixos; só a Época e a Estatística deslizam
 const prende = () => document.body.classList.toggle('fixo', !user || vista === 'hoje' || vista === 'grupo');
@@ -83,6 +118,7 @@ function mudaVista(v) {
     vista = v; for (const x of ['hoje', 'epoca', 'sorte', 'grupo']) $('v-' + x).hidden = x !== v;
     document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     prende(); fechaBalao(); scrollTo(0, 0); if (v === 'hoje' && user) { desenhaHoje(jogos()); vaiAoProximo(); }
+    if (user) deixaCair();
   };
   document.startViewTransition && v !== vista ? document.startViewTransition(f) : f();
 }
@@ -110,7 +146,7 @@ function desenhaHoje(js) {
     $('hPainel').innerHTML = `<button class="bt ouro" data-a="novo">Adicionar o próximo jogo</button>${falt}`;
   } else {
     const h = p.data === hojeStr();
-    $('hQuando').textContent = (h ? 'Hoje' : dia(p, { weekday: 'long', day: 'numeric', month: 'long' })).replace(/^./, c => c.toUpperCase()) + (p.hora ? ', ' + p.hora : '');
+    $('hQuando').textContent = (h ? 'Hoje' : dia(p, { weekday: 'long' }).replace('-feira', '') + ', ' + p.data.slice(8).replace(/^0/, '') + ' ' + dia(p, { month: 'long' }).slice(0, 3)).replace(/^./, c => c.toUpperCase()) + (p.hora ? ', ' + p.hora : '');
     $('hVerbo').textContent = VERBO[p.onde]; $('hAdv').textContent = p.adv; $('hOnde').innerHTML = compEstadio(p);
     const l = p.log, q = l?.quem?.length ? 'com ' + juntos(l.quem) : '';
     const r = comecou(p) ? ['registar', 'hoje', 'Como correu?', 'Resultado, nota e melhor em campo', 'Registar', 1]
@@ -124,7 +160,8 @@ function desenhaHoje(js) {
     while (t > 40 && (a.scrollWidth > a.clientWidth || a.offsetHeight > t * 1.9)) a.style.fontSize = (t -= 3) + 'px';
   }
   desenhaMapa(js);
-  relogio();
+  relogio(); mostraGalh(p);
+  galh.mede(); if (pronto && !caiu) deixaCair();
 }
 function relogio() {
   const pcs = document.querySelectorAll('.pconta'), pc = pcs.length && proxCasa(); if (pc) for (const e of pcs) e.textContent = hms((aberto(pc) ? fecho(pc) : quando(pc)) - new Date());
@@ -678,7 +715,7 @@ function limpa() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
 }
 async function entra(u) {
-  limpa(); user = u; $('eCarrega').hidden = true; $('eInicio').hidden = !!u; $('fEntrada').hidden = true; $('entrada').hidden = !!u; $('app').hidden = !u; prende(); capa.mostra(!u);
+  limpa(); user = u; $('eCarrega').hidden = true; $('eInicio').hidden = !!u; $('fEntrada').hidden = true; $('entrada').hidden = !!u; $('app').hidden = !u; prende(); capa.mostra(!u); if (!u) { caiu = false; clearTimeout(tCai); galh.guarda(); galh.mostra(false); }
   if (!u) { return; }
   mudaVista('hoje'); desenha(); vaiAoProximo();
   const uid = u.uid, t = setTimeout(() => { if (Object.keys(logs).length) { pronto = true; desenha(); avisa('Rede fraca. Estás a ver os registos guardados no telemóvel.'); } else avisa('Os registos estão a demorar a carregar. Verifica a ligação à internet.', true); }, 7000);

@@ -2,19 +2,19 @@
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
-<title>Fila Verde</title>
+<title>Dia de Jogo</title>
 <meta name="description" content="Regista os jogos do Sporting que vês e vê as tuas estatísticas da época.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#014a32">
-<meta name="apple-mobile-web-app-title" content="Fila Verde">
+<meta name="theme-color" content="#07100d">
+<meta name="apple-mobile-web-app-title" content="Dia de Jogo">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=16">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@200..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=17">
 <script src="config.js"></script>
 </head>
-<body>
+<body class="nacapa">
 
 <svg hidden aria-hidden="true">
   <symbol id="i-estadio" viewBox="0 0 32 32"><path d="M3 13c0-3 6-5 13-5s13 2 13 5v9c0 3-6 5-13 5S3 25 3 22z"/><path d="M8 14.5c0-1.5 3.500-2.500 8-2.500s8 1 8 2.500S20.500 17 16 17s-8-1-8-2.500z"/><path d="M6 9V4M26 9V4M4 4h4M24 4h4M11 26v-4M16 27v-4M21 26v-4"/></symbol>
@@ -25,22 +25,22 @@
   <symbol id="i-epoca" viewBox="0 0 32 32"><path d="M5 7h22v20H5zM5 13h22M11 4v5M21 4v5M10 18h4M18 18h4M10 22h4"/></symbol>
   <symbol id="i-stats" viewBox="0 0 32 32"><path d="M5 27V17h5v10zM13.500 27V6h5v21zM22 27V12h5v15zM3 27h26"/></symbol>
   <symbol id="i-grupo" viewBox="0 0 32 32"><path d="M9 28v-4M16 28v-4M23 28v-4M3 28V18h8.500V12h9v9H29v7z"/><path d="M16 9V4l4 1.500L16 7"/></symbol>
-  <symbol id="i-aviao" viewBox="0 0 32 32"><path d="M28 5c-2-2-4-1-6 1l-4 4L6 7 4 9l10 6-5 5-4-1-2 2 5 3 3 5 2-2-1-4 5-5 6 10 2-2-3-12 4-4c2-2 3-4 2-5z"/></symbol>
   <!-- Família própria: campo (campeonato), holofotes (noites europeias), taça de duas asas, floco (campeão de inverno) e bandeirola -->
-  <symbol id="c-liga" viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><path fill-rule="evenodd" d="M6 2h20a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM5.800 4.800v9.900h5.500a4.900 4.900 0 0 1 9.400 0h5.500V4.800h-4.700v3.600h-11V4.800zM5.800 17.300v9.900h4.700v-3.600h11v3.600h4.700v-9.900h-5.500a4.900 4.900 0 0 1-9.400 0z"/></g></symbol>
-  <symbol id="c-champions" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M6 3h20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7.500v11H23v3H9v-3h4.500V16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><g fill="#fff" stroke="none"><circle cx="9.500" cy="7" r="1.900"/><circle cx="16" cy="7" r="1.900"/><circle cx="22.500" cy="7" r="1.900"/><circle cx="9.500" cy="12" r="1.900"/><circle cx="16" cy="12" r="1.900"/><circle cx="22.500" cy="12" r="1.900"/></g></symbol>
-  <symbol id="c-taca" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M8.500 3h15v9.500c0 4.800-3 8-7.500 8s-7.500-3.200-7.500-8zM14.300 20h3.400v5h-3.400zM9.500 25h13v4h-13z"/><path fill="none" stroke-width="2.800" d="M8.500 6H3.700c0 5.500 1.800 8.500 6 9M23.500 6h4.800c0 5.500-1.800 8.500-6 9"/></symbol>
-  <symbol id="c-tacaliga" viewBox="0 0 32 32"><g fill="none" stroke-width="2.700"><g><g transform="rotate(0 16 16)"><path d="M16 2.500V16M12 5.500l4 4 4-4"/></g><g transform="rotate(60 16 16)"><path d="M16 2.500V16M12 5.500l4 4 4-4"/></g><g transform="rotate(120 16 16)"><path d="M16 2.500V16M12 5.500l4 4 4-4"/></g><g transform="rotate(180 16 16)"><path d="M16 2.500V16M12 5.500l4 4 4-4"/></g><g transform="rotate(240 16 16)"><path d="M16 2.500V16M12 5.500l4 4 4-4"/></g><g transform="rotate(300 16 16)"><path d="M16 2.500V16M12 5.500l4 4 4-4"/></g></g></g></symbol>
-  <symbol id="c-outra" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M7 3h3v26H7zM10 4l16 6.500L10 17z"/></symbol>
   <symbol id="i-x" viewBox="0 0 32 32"><path d="M8 8l16 16M24 8L8 24"/></symbol>
   <symbol id="i-volta" viewBox="0 0 32 32"><path d="M20 6L10 16l10 10"/></symbol>
+  <symbol id="k-liga" viewBox="0 0 24 24"><rect x="5" y="2.500" width="14" height="19" rx="3"/><path d="M5 12h14M9.500 2.500v2.600h5V2.500M9.500 21.500v-2.600h5v2.600"/><circle cx="12" cy="12" r="2.500"/></symbol>
+  <symbol id="k-champions" viewBox="0 0 24 24"><rect x="3.500" y="3" width="17" height="10" rx="3"/><path d="M12 13v8.500M8.500 21.500h7"/><path d="M8 6.600h.01M12 6.600h.01M16 6.600h.01M8 9.700h.01M12 9.700h.01M16 9.700h.01" stroke-width="2.200"/></symbol>
+  <symbol id="k-taca" viewBox="0 0 24 24"><path d="M7 3h10v6.500a5 5 0 0 1-10 0zM12 14.500v3.500M8 21.500h8M9.500 21.500c0-2 1-3.500 2.500-3.500s2.500 1.500 2.500 3.500"/><path d="M7 5H3.500c0 3.300 1.200 5.200 3.900 5.700M17 5h3.500c0 3.300-1.200 5.200-3.900 5.700"/></symbol>
+  <symbol id="k-tacaliga" viewBox="0 0 24 24"><path d="M12 2.500v19M3.800 7.250l16.400 9.500M20.200 7.250L3.800 16.750"/><path d="M9.500 4.200L12 6.500l2.500-2.300M9.500 19.800L12 17.500l2.500 2.300M4 10.500l3.300-1L6.500 6M20 13.500l-3.300 1 .800 3.500M20 10.500l-3.300-1 .800-3.500M4 13.500l3.300 1-.800 3.500"/></symbol>
+  <symbol id="k-outra" viewBox="0 0 24 24"><path d="M6 21.500V3M6 4l12.500 4.500L6 13"/></symbol>
 </svg>
+<div id="luz" aria-hidden="true"><i id="l1"></i></div>
 
 <!-- Entrada -->
 <section id="entrada">
   <canvas id="telaEntrada" aria-hidden="true"></canvas>
   <div class="capa">
-    <h1>Fila<br>Verde</h1>
+    <h1>Dia de<br>Jogo</h1>
     <p class="lema">Cada jogo tem uma história.</p>
     <p id="eCarrega" role="status">A carregar</p>
     <div id="eInicio" hidden>
@@ -48,6 +48,7 @@
       <button class="bt vazio" id="eJa">Já tenho conta</button>
     </div>
     <form id="fEntrada" novalidate hidden>
+      <button type="button" class="ic" id="eVolta" aria-label="Voltar"><svg><use href="#i-volta"/></svg></button><h2 id="eTit"></h2>
       <label id="lbNome" for="eNome">Alcunha<input id="eNome" maxlength="24" autocomplete="nickname"></label>
       <label for="eMail">Email<input id="eMail" type="email" autocomplete="email" autocapitalize="none"></label>
       <label for="ePass">Palavra-passe<input id="ePass" type="password"></label>
@@ -61,32 +62,20 @@
 
 <!-- App -->
 <div id="app" hidden>
-  <div id="faixaTopo" aria-hidden="true"></div>
+  <div id="faixaTopo" aria-hidden="true"></div><div id="faixaBaixo" aria-hidden="true"></div>
   <nav id="nav" aria-label="Principal">
-    <button data-v="hoje"><svg><use href="#i-hoje"/></svg>Hoje</button>
-    <button data-v="epoca"><svg><use href="#i-epoca"/></svg>Época</button>
-    <button data-v="sorte"><svg><use href="#i-stats"/></svg>Estatística</button>
-    <button data-v="grupo"><svg><use href="#i-grupo"/></svg>Palpites</button>
+    <button data-v="hoje" aria-label="Hoje"><svg><use href="#i-hoje"/></svg></button>
+    <button data-v="epoca" aria-label="Época"><svg><use href="#i-epoca"/></svg></button>
+    <button data-v="sorte" aria-label="Estatística"><svg><use href="#i-stats"/></svg></button>
+    <button data-v="grupo" aria-label="Palpites"><svg><use href="#i-grupo"/></svg></button>
   </nav>
   <button id="bConta" aria-label="A tua conta"></button>
   <p id="aviso" role="status" hidden></p>
   <main>
     <section id="v-hoje" class="vista">
-      <canvas id="telaGalh" aria-hidden="true"></canvas>
-      <svg id="haste" aria-hidden="true"><path class="corda"/><path class="vara"/><circle r="7"/><circle r="7"/></svg>
-      <div id="puxa" aria-hidden="true"></div>
-      <div class="cartaz">
-        <p id="hQuando"></p>
-        <p id="hVerbo"></p><h1 id="hAdv"></h1>
-        <p id="hOnde"></p>
-        <p id="hConta"></p>
-      </div>
-      <div class="coluna">
-        <div id="rolo" tabindex="0" role="region" aria-label="Caminho da época. Desliza para cima para veres os jogos anteriores e para baixo para os que aí vêm."><div id="mapa"><canvas id="caminho" aria-hidden="true"></canvas><ol id="paragens"></ol></div></div>
-        <button id="hBaixo" aria-label="Voltar ao próximo jogo" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6v20M7 17l9 9 9-9"/></svg></button>
-      </div>
-      <div id="hPainel" inert></div>
-      <div id="balao" role="dialog" aria-label="Resumo do jogo" hidden></div>
+      <div id="jogo"><div id="jdentro" aria-live="polite"></div></div>
+      <div id="cam" role="region" aria-label="Os jogos da época. Desliza para os lados."><div id="fio"></div></div>
+      <div id="acao" inert></div>
     </section>
     <section id="v-epoca" class="vista" hidden></section>
     <section id="v-sorte" class="vista" hidden></section>
@@ -129,7 +118,8 @@
 
 <dialog id="dPalpite" class="folha" aria-labelledby="pTit"><form id="fPalpite" novalidate>
   <h2 id="pTit" tabindex="-1" autofocus></h2><p id="pTxt"></p>
-  <label for="pNum">Espectadores<input id="pNum" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0"></label>
+  <div class="roda" id="pRoda"><ol id="pLst" tabindex="0" role="listbox" aria-label="Milhares de espectadores"></ol><button type="button" class="mm" id="pMenos" aria-label="Menos mil"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button type="button" class="mm" id="pMais" aria-label="Mais mil"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div>
+  <label for="pNum" id="pCampo">Espectadores<input id="pNum" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0"></label>
   <div id="pLista"></div><p class="erro" id="pErro" role="alert"></p>
   <footer><button type="button" class="bt vazio" id="pFecha">Fechar</button><button class="bt ouro" id="pOk">Guardar</button></footer>
 </form></dialog>
@@ -139,7 +129,7 @@
   <form id="fJunta" novalidate><label for="gCod">Código do grupo<input id="gCod" maxlength="8" autocapitalize="characters" autocomplete="off"></label><footer><button type="button" class="bt vazio" data-fecha>Fechar</button><button class="bt ouro">Entrar no grupo</button></footer></form>
   <form id="fCria" novalidate><label for="gNome">Nome do grupo<input id="gNome" maxlength="40" autocomplete="off"></label><footer><button type="button" class="bt vazio" data-fecha>Fechar</button><button class="bt ouro">Criar grupo</button></footer></form>
   <p class="erro" id="gErro" role="alert"></p>
-  <p class="fino">O grupo vê a tua alcunha, os teus palpites depois de fecharem e os teus totais. Nunca vê notas, comentários ou companhia.</p>
+  <p class="fino">O grupo vê a tua alcunha, os teus palpites e os teus totais. Nunca vê notas, comentários ou companhia.</p>
 </div></dialog>
 
 <dialog id="dOpG" class="folha" aria-labelledby="ogTit"><div class="miolo">
@@ -154,7 +144,7 @@
   <p id="qJogo"></p><h2 id="qTit" tabindex="-1" autofocus></h2><p id="qMais"></p>
   <div class="ofi"><span class="n" id="qNum"></span><p>espectadores</p></div>
   <div id="qLista"></div>
-  <button class="bt" id="qVer">Ver classificação</button><button class="lig" id="qFecha">Fechar</button>
+  <button class="bt ouro" id="qVer">Ver classificação</button><button class="lig" id="qFecha">Fechar</button>
 </div></dialog>
 
 <dialog id="dPontos" class="folha" aria-labelledby="ptTit"><form id="fPontos" novalidate>
@@ -182,6 +172,6 @@
   <footer><button type="button" class="bt vazio" id="cFecha">Fechar</button><button class="bt ouro">Guardar</button></footer>
 </form></dialog>
 
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>

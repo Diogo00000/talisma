@@ -53,18 +53,22 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['fecho', 'ja'])
           && request.resource.data.fecho is timestamp && request.resource.data.fecho > request.time
           && request.resource.data.ja == [];
-        // Antes do fecho, cada um só acrescenta que já deu palpite. Depois, regista-se o número oficial
+        // Antes do fecho, cada um só mexe no seu número, de 1000 em 1000, e nunca escolhe um que já tenha dono. Depois, regista-se o número oficial
         allow update: if membro() && jogo != 'inicio' && (
           (request.time < resource.data.fecho
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ja'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ja', 'nums'])
             && request.resource.data.ja.hasAll(resource.data.ja)
-            && request.resource.data.ja.removeAll(resource.data.ja) == [request.auth.uid])
+            && request.resource.data.ja.removeAll(resource.data.ja).hasOnly([request.auth.uid])
+            && request.resource.data.nums.diff(resource.data.get('nums', {})).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.nums[request.auth.uid] is int
+            && request.resource.data.nums[request.auth.uid] % 1000 == 0
+            && !(request.resource.data.nums[request.auth.uid] in resource.data.get('nums', {}).values()))
           || (request.time >= resource.data.fecho
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['oficial', 'votos', 'por'])
             && request.resource.data.oficial is int && request.resource.data.oficial > 0 && request.resource.data.oficial <= 150000
             && request.resource.data.votos is map && request.resource.data.por == request.auth.uid));
 
-        // Ninguém vê os palpites dos outros antes do fecho, nem muda o seu depois
+        // A folha de cada um tem de bater certo com o número que ficou à vista do grupo, e não muda depois do fecho
         match /palpites/{uid} {
           function fecho() { return get(/databases/$(base)/documents/grupos/$(codigo)/espectadores/$(jogo)).data.fecho; }
           allow get: if eu(uid) || (membro() && request.time >= fecho());
@@ -72,7 +76,8 @@ service cloud.firestore {
           allow create, update: if eu(uid) && membro() && request.time < fecho()
             && request.resource.data.keys().hasOnly(['nome', 'n'])
             && request.resource.data.nome is string && request.resource.data.nome.size() <= 24
-            && request.resource.data.n is int && request.resource.data.n > 0 && request.resource.data.n <= 150000;
+            && request.resource.data.n is int && request.resource.data.n > 0 && request.resource.data.n <= 150000
+            && request.resource.data.n == getAfter(/databases/$(base)/documents/grupos/$(codigo)/espectadores/$(jogo)).data.nums[uid];
         }
       }
     }

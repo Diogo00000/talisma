@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=11';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=11';
+import { Cachecol, textura } from './cachecol.js?v=12';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=12';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -477,7 +477,7 @@ async function cria(e) {
 }
 async function convida() {
   const url = location.origin + location.pathname + '#grupo-' + perfil.grupo;
-  try { if (navigator.share) return await navigator.share({ title: 'Talismã', text: `Junta-te ao grupo ${grupo?.nome || ''} no Talismã`, url }); await navigator.clipboard.writeText(url); avisa('Link copiado. Envia-o aos teus amigos.'); }
+  try { if (navigator.share) return await navigator.share({ title: 'Fila Verde', text: `Junta-te ao grupo ${grupo?.nome || ''} na Fila Verde`, url }); await navigator.clipboard.writeText(url); avisa('Link copiado. Envia-o aos teus amigos.'); }
   catch (e) { if (e.name !== 'AbortError') erroG('Copia este link: ' + url); }
 }
 async function saiGrupo() {

@@ -1,4 +1,4 @@
-# Talismã
+# Fila Verde
 
 Regista os jogos do Sporting que vês e vê as estatísticas da tua época. Projeto pessoal de adeptos, sem ligação ao Sporting CP.
 

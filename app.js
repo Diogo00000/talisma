@@ -1,10 +1,11 @@
-import { Bola } from './bola.js?v=21';
+import { Bola } from './bola.js?v=22';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const L='Liga Portugal',C='Liga dos Campeões',T='Taça de Portugal',TL='Taça da Liga';
 // Data, hora de Lisboa (vazia se não interessa ou não está confirmada), competição, adversário, casa/fora/neutro, golos do Sporting, golos do adversário
+// No fim, só se a data mudou: a chave antiga, para não perder o que já estava registado nesse jogo
 const BASE=[
 ['2026-08-08','',L,'Estrela da Amadora','fora',2,2],['2026-08-14','',L,'Vitória SC','casa',3,2],['2026-08-22','',L,'Alverca','casa',3,1],['2026-08-28','',L,'Rio Ave','fora',4,0],
 ['2026-09-05','',L,'Nacional','casa',2,0],['2026-09-09','',C,'Galatasaray','casa',3,1],['2026-09-13','',L,'Famalicão','fora',1,1],['2026-09-19','',L,'Arouca','casa',2,2],
@@ -12,9 +13,9 @@ const BASE=[
 ['2026-10-27','',TL,'Marítimo','casa',2,1],['2026-10-30','',L,'Casa Pia','fora',2,0],['2026-11-03','',C,'Shakhtar','fora',1,0],['2026-11-07','',L,'Moreirense','casa',1,0],
 ['2026-11-21','',T,'União da Serra','casa',4,0],['2026-11-25','',C,'Manchester United','casa',2,2],['2026-11-29','',L,'FC Porto','fora',0,2],['2026-12-04','',L,'Marítimo','casa',3,2],
 ['2026-12-08','',C,'Roma','fora',0,0],['2026-12-12','',L,'Gil Vicente','fora',4,0],['2026-12-16','',T,'Atlético CP','casa',7,1],
-['2026-12-22','20:45',L,'Estoril Praia','casa'],['2026-12-29','20:45',L,'Benfica','fora'],['2027-01-02','20:30',L,'Santa Clara','casa'],['2027-01-05','',TL,'Famalicão','neutro'],
+['2026-12-22','20:45',L,'Estoril Praia','casa'],['2026-12-29','20:45',L,'Benfica','fora'],['2027-01-02','20:30',L,'Santa Clara','casa'],['2027-01-06','20:15',TL,'Famalicão','neutro',,,'j2027-01-05'],
 ['2027-01-20','20:00',C,'Barcelona','casa'],['2027-01-27','20:00',C,'Manchester City','fora']
-].map(([data,hora,comp,adv,onde,gf,ga])=>({id:'j'+data,data,hora,comp,adv,onde,gf:gf??null,ga:ga??null,oficial:gf!=null}));
+].map(([data,hora,comp,adv,onde,gf,ga,id])=>({id:id||'j'+data,data,hora,comp,adv,onde,gf:gf??null,ga:ga??null,oficial:gf!=null}));
 const PLANTEL=['Rui Silva','Kaique Pereira','Gonçalo Inácio','Zeno Debast','Iván Fresneda','Georgios Vagiannidis','Eduardo Quaresma','Eduardo Felicíssimo','Ibrahima Ba','Maxi Araújo','Moncef Zekri','Sergi Altimira','Silas Andersen','Issa Doumbia','Pedro Lima','Rodrigo Zalazar','Flávio Gonçalves','Luís Guilherme','Geny Catamo','Nestory Irankunda','Jesse Derry','Luis Suárez','Fotis Ioannidis','Rafael Nel'];
 const LOCAIS = { estadio: 'Estádio', casa: 'No sofá', cafe: 'Café', nao: 'Não vi' };
 const ONDE = { casa: 'Em casa', fora: 'Fora', neutro: 'Campo neutro' };

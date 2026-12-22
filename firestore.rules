@@ -34,6 +34,47 @@ service cloud.firestore {
           && request.resource.data.vN <= request.resource.data.nN;
         allow delete: if eu(uid);
       }
+
+      function membro() {
+        return request.auth != null
+          && exists(/databases/$(base)/documents/grupos/$(codigo)/membros/$(request.auth.uid));
+      }
+
+      // Pontos que o grupo já tinha antes de usar a app
+      match /espectadores/inicio {
+        allow create, update: if membro() && request.resource.data.keys().hasOnly(['iniciais'])
+          && request.resource.data.iniciais is map;
+      }
+
+      // Palpites de espectadores: um documento por jogo, com a hora a que fecham
+      match /espectadores/{jogo} {
+        allow read: if membro();
+        allow create: if membro() && jogo.matches('^[jx][0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['fecho', 'ja'])
+          && request.resource.data.fecho is timestamp && request.resource.data.fecho > request.time
+          && request.resource.data.ja == [];
+        // Antes do fecho, cada um só acrescenta que já deu palpite. Depois, regista-se o número oficial
+        allow update: if membro() && jogo != 'inicio' && (
+          (request.time < resource.data.fecho
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ja'])
+            && request.resource.data.ja.hasAll(resource.data.ja)
+            && request.resource.data.ja.removeAll(resource.data.ja) == [request.auth.uid])
+          || (request.time >= resource.data.fecho
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['oficial', 'votos', 'por'])
+            && request.resource.data.oficial is int && request.resource.data.oficial > 0 && request.resource.data.oficial <= 150000
+            && request.resource.data.votos is map && request.resource.data.por == request.auth.uid));
+
+        // Ninguém vê os palpites dos outros antes do fecho, nem muda o seu depois
+        match /palpites/{uid} {
+          function fecho() { return get(/databases/$(base)/documents/grupos/$(codigo)/espectadores/$(jogo)).data.fecho; }
+          allow get: if eu(uid) || (membro() && request.time >= fecho());
+          allow list: if membro() && request.time >= fecho();
+          allow create, update: if eu(uid) && membro() && request.time < fecho()
+            && request.resource.data.keys().hasOnly(['nome', 'n'])
+            && request.resource.data.nome is string && request.resource.data.nome.size() <= 24
+            && request.resource.data.n is int && request.resource.data.n > 0 && request.resource.data.n <= 150000;
+        }
+      }
     }
   }
 }

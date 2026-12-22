@@ -1,0 +1,17 @@
+// Deixa abrir a app sem rede: tenta a rede primeiro e usa a cópia guardada se falhar ou demorar
+const CAIXA = 'talisma-4';
+const FICHEIROS = ['./', 'estilo.css?v=4', 'app.js?v=4', 'cachecol.js?v=4', 'caminho.js?v=4', 'config.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
+self.addEventListener('install', e => e.waitUntil(caches.open(CAIXA).then(c => c.addAll(FICHEIROS)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('talisma-') && k !== CAIXA).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url), fixo = u.hostname === 'fonts.gstatic.com' || u.pathname.startsWith('/firebasejs/');
+  if (e.request.method !== 'GET' || !(u.origin === location.origin || fixo || u.hostname === 'fonts.googleapis.com')) return;
+  e.respondWith((async () => {
+    const c = await caches.open(CAIXA), cop = await c.match(e.request, { ignoreSearch: e.request.mode === 'navigate' });
+    if (cop && fixo) return cop;
+    const rede = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });
+    if (!cop) return rede;
+    rede.catch(() => {});
+    return Promise.race([rede.catch(() => cop), new Promise(r => setTimeout(() => r(cop), 3500))]);
+  })());
+});

@@ -1,6 +1,4 @@
-// O cachecol da época: cada jogo é um bloco de malha.
-// Cor = resultado. Desenho da malha = onde a pessoa viu o jogo.
-export const LA = { v: '#17a56b', e: '#eef4ee', d: '#14201b', x: '#6d8d7e' };
+// O cachecol da entrada, com física de tecido
 const CREME = '#eef4ee', VERDE = '#17a56b';
 
 const mistura = (a, b, t) => {
@@ -35,19 +33,8 @@ function ponto(cor, w, h) {
   return c;
 }
 
-// Cor de um ponto: x é a coluna, r a carreira dentro do jogo
-export function corPonto(j, x, r, total) {
-  const base = LA[j.local ? j.res : 'x'];
-  const contra = j.res === 'e' && j.local ? VERDE : CREME;
-  if (r === 0) return contra;
-  if (j.local === 'estadio') {
-    const alto = Math.min(4, total - 2), z = [0, 1, 2, 3, 2, 1][x % 6];
-    if (r === Math.round((total - alto) / 2) + Math.min(z, alto - 1) + (total > 8 ? 1 : 0)) return contra;
-  }
-  if (j.local === 'cafe') { const m = Math.floor(total / 2); if ((r === m && x % 4 === 1) || (r === m + 2 && x % 4 === 3)) return contra; }
-  if (j.local === 'nao') return mistura(base, j.res === 'd' ? '#3b4a43' : '#0a3325', (x + r) % 2 ? 0.62 : 0.4);
-  return base;
-}
+// Riscas largas verdes e brancas, como um cachecol de bancada
+function corPonto(j, x, r, total) { return r < total / 2 ? VERDE : CREME; }
 
 export function tricota(g, jogos, { x = 0, y = 0, w, h, cols, carreiras }) {
   let cy = y;

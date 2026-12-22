@@ -1,4 +1,6 @@
-import { Cachecol, tricota, textura, LA } from './cachecol.js?v=2';
+import { Cachecol, textura } from './cachecol.js?v=4';
+import { desenhaCaminho, faixaX, escala } from './caminho.js?v=4';
+history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,7 +19,6 @@ const BASE=[
 const PLANTEL=['Rui Silva','Kaique Pereira','Gonçalo Inácio','Zeno Debast','Iván Fresneda','Georgios Vagiannidis','Eduardo Quaresma','Eduardo Felicíssimo','Ibrahima Ba','Maxi Araújo','Moncef Zekri','Sergi Altimira','Silas Andersen','Issa Doumbia','Pedro Lima','Rodrigo Zalazar','Flávio Gonçalves','Luís Guilherme','Geny Catamo','Nestory Irankunda','Jesse Derry','Luis Suárez','Fotis Ioannidis','Rafael Nel'];
 const LOCAIS = { estadio: 'Estádio', casa: 'No sofá', cafe: 'Café', nao: 'Não vi' };
 const ONDE = { casa: 'Em casa', fora: 'Fora', neutro: 'Campo neutro' };
-const VERBO = { casa: 'Sporting recebe', fora: 'Sporting visita', neutro: 'Sporting joga com' };
 const NOTAS = ['', 'Para esquecer', 'Um horror', 'Que seca', 'Fraquinho', 'Cumpriu', 'Jogou-se bem', 'Que jogo', 'Jogão', 'De arrepiar', 'Histórico'];
 const icone = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
@@ -45,14 +46,7 @@ const malha = j => ({ id: j.id, res: letra(j), local: j.log?.local || null });
 // Resultado pela ordem em que se lê no marcador: equipa da casa primeiro
 const marcador = j => j.onde === 'fora' ? `${+j.ga}-${+j.gf}` : `${+j.gf}-${+j.ga}`;
 
-// Pedaços de malha usados como quadrados e barras
-const retalhos = {};
-function retalho(res, local = 'casa', cols = 6, carr = 7) {
-  const k = [res, local, cols, carr].join(); if (retalhos[k]) return retalhos[k];
-  const c = document.createElement('canvas'), w = 10, h = 8; c.width = cols * w; c.height = carr * h;
-  const g = c.getContext('2d'); tricota(g, [{ res, local }], { y: -h, w, h, cols, carreiras: carr + 1 });
-  return retalhos[k] = c.toDataURL();
-}
+const CORES = { v: '#23ad68', e: '#dfe9e2', d: '#14201b' };
 
 // ---------- Gravar ----------
 const ocupado = new Set();
@@ -64,31 +58,31 @@ async function grava(fn, erro, k = 'form') {
   finally { clearTimeout(t); ocupado.delete(k); }
 }
 const cam = (c, id) => F.doc(fs, 'utilizadores', user.uid, c, id);
-const poeLog = (id, d, erro) => grava(() => F.setDoc(cam('logs', id), d), erro, id);
-const tiraLog = (id, erro) => grava(() => F.deleteDoc(cam('logs', id)), erro, id);
+// Os registos ficam logo no telemóvel. Sem rede, seguem sozinhos quando ela voltar
+async function gravaJa(fn, erro) {
+  let t;
+  try {
+    const r = await Promise.race([fn().then(() => 'ok'), new Promise(x => t = setTimeout(() => x('espera'), navigator.onLine ? 4000 : 300))]);
+    if (r === 'espera') avisa('Sem rede. Ficou guardado no telemóvel e segue sozinho quando a rede voltar.');
+    return r;
+  } catch (e) { console.error(e); erro(falha(e)); return false; } finally { clearTimeout(t); }
+}
+const poeLog = (id, d, erro) => gravaJa(() => F.setDoc(cam('logs', id), d), erro);
+const tiraLog = (id, erro) => gravaJa(() => F.deleteDoc(cam('logs', id)), erro);
 let tAviso;
 const avisa = (t, fica) => { $('aviso').textContent = t; $('aviso').hidden = !t; clearTimeout(tAviso); if (t && !fica) tAviso = setTimeout(() => $('aviso').hidden = true, 6000); };
 
 // ---------- Cachecol ----------
-const etiqueta = (id, p) => {
-  const e = $('etiqueta'), j = id && jogos().find(x => x.id === id);
-  e.classList.toggle('on', !!j); if (!j) return;
-  e.innerHTML = `<span>${esc(j.adv)} ${marcador(j)}</span>${esc(dia(j))}${j.log?.local ? ', ' + LOCAIS[j.log.local].toLowerCase() : ''}`;
-  e.style.left = Math.max(e.offsetWidth + 34, p.x) + 'px'; e.style.top = Math.max(110, p.y) + 'px';
-};
-const cachecol = new Cachecol($('tela'), {
-  medidas: (w, h) => w < 900 ? { x: w * 0.82, larg: Math.min(150, Math.max(98, w * 0.29)), comp: Math.max(260, ($('hPainel').offsetTop || h * 0.7) - 2) } : { x: w * 0.74, larg: Math.min(270, w * 0.19), comp: h * 0.9 },
-  aoPassar: etiqueta, aoTocar: id => abre(id)
-});
 const capa = new Cachecol($('telaEntrada'), { medidas: (w, h) => w < 900 ? { x: w * 0.73, larg: w * 0.38, comp: h * 0.57 } : { x: w * 0.72, larg: Math.min(330, w * 0.22), comp: h * 0.92 } });
-capa.poe(BASE.filter(j => j.oficial).map((j, i) => ({ id: j.id, res: letra(j), local: ['estadio', 'casa', 'cafe'][i % 3] })));
+const RISCAS = Array.from({ length: 13 }, (_, i) => ({ id: i }));
+capa.poe(RISCAS);
 
 // ---------- Vistas ----------
 function mudaVista(v) {
   const f = () => {
     vista = v; for (const x of ['hoje', 'epoca', 'sorte', 'grupo']) $('v-' + x).hidden = x !== v;
     document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    scrollTo(0, 0); if (v === 'hoje' && user) desenhaHoje(jogos()); cachecol.mostra(v === 'hoje' && !!user);
+    fechaBalao(); scrollTo(0, 0); if (v === 'hoje' && user) { desenhaHoje(jogos()); vaiAoFim(); }
   };
   document.startViewTransition && v !== vista ? document.startViewTransition(f) : f();
 }
@@ -97,28 +91,38 @@ $('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) mudaVis
 const botoesLocal = (sel, nao = 'Não vi') => Object.entries(LOCAIS).map(([k, t]) => `<button type="button" class="local" data-l="${k}" aria-pressed="${sel === k}">${icone(k)}${k === 'nao' ? nao : t}</button>`).join('');
 const porRegistar = js => js.filter(j => j.gf != null && !j.log?.local);
 
-let proximo = null, ajuste = '';
+// Emblemas próprios da app: as cores do clube e a sigla. Não são os símbolos oficiais
+const CLUBES = { 'Sporting': ['SCP', '#0b8f55', '#ffffff', 'h'], 'Estoril Praia': ['EST', '#ffd21f', '#0a3a8c', 'm'], 'Benfica': ['SLB', '#d8232a', '#ffffff', 'c'], 'FC Porto': ['FCP', '#1457b8', '#ffffff', 'v'], 'Braga': ['SCB', '#c8202f', '#ffffff', 'm'], 'Santa Clara': ['CDS', '#d3202c', '#ffffff', 'c'], 'Famalicão': ['FAM', '#1c3f94', '#ffffff', 'm'], 'Barcelona': ['BAR', '#174a9c', '#a3123f', 'v'], 'Manchester City': ['MCI', '#7dbbe6', '#ffffff', 'c'], 'Vitória SC': ['VSC', '#ffffff', '#111111', 'c'], 'Gil Vicente': ['GIL', '#d3202c', '#17335f', 'm'], 'Rio Ave': ['RAV', '#118a4c', '#ffffff', 'v'], 'Casa Pia': ['CPA', '#111111', '#ffffff', 'c'], 'Moreirense': ['MOR', '#0f7a43', '#ffffff', 'c'], 'Marítimo': ['MAR', '#0f7a43', '#c8202f', 'v'], 'Nacional': ['NAC', '#111111', '#ffffff', 'v'], 'Alverca': ['ALV', '#1c3f94', '#c8202f', 'm'], 'Arouca': ['ARO', '#ffd21f', '#1c3f94', 'c'], 'Académico de Viseu': ['ACV', '#111111', '#ffffff', 'c'], 'Estrela da Amadora': ['EAM', '#c8202f', '#0f7a43', 'h'] };
+function emblema(nome) {
+  const [sg, a, b, t] = CLUBES[nome] || [nome.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(), '#eef4ee', '#5c7d6d', 'c'], id = 'e' + sg;
+  const f = { h: `<path d="M0 14h100v14H0zM0 74h100v14H0z" fill="${b}"/>`, v: `<path d="M14 0h14v100H14zM72 0h14v100H72z" fill="${b}"/>`, m: `<path d="M50 0h50v100H50z" fill="${b}"/>`, c: `<circle cx="50" cy="50" r="43" fill="none" stroke="${b}" stroke-width="7"/>` }[t];
+  return `<svg class="emblema" viewBox="0 0 100 100" role="img" aria-label="${esc(nome)}"><clipPath id="${id}"><circle cx="50" cy="50" r="48"/></clipPath><g clip-path="url(#${id})"><path d="M0 0h100v100H0z" fill="${a}"/>${f}<path d="M0 32h100v36H0z" fill="#04241a"/></g><text x="50" y="61" text-anchor="middle">${esc(sg)}</text><circle cx="50" cy="50" r="48" fill="none" stroke="#eef4ee" stroke-width="4"/></svg>`;
+}
+function duelo(p) {
+  const l = ['Sporting', p.adv]; if (p.onde === 'fora') l.reverse();
+  return `<span class="embs">${emblema(l[0])}${emblema(l[1])}</span><span class="nomes">${esc(l[0])} x ${esc(l[1])}</span>`;
+}
+const RECINTO = { 'Benfica': 'Estádio da Luz, Lisboa', 'Manchester City': 'Etihad Stadium, Manchester' };
+const recinto = j => j.onde === 'casa' ? 'Estádio José Alvalade, Lisboa' : j.id === 'j2027-01-05' ? 'Estádio Municipal de Leiria' : j.onde === 'fora' ? RECINTO[j.adv] || `Em casa do adversário` : 'Campo neutro';
+
+let proximo = null;
 function desenhaHoje(js) {
   const p = proximo = js.find(j => j.gf == null), falta = porRegistar(js).length;
   $('hPainel').inert = !pronto;
-  const tira = falta ? `<button class="tira" data-a="monte"><span>${falta === 1 ? 'Há 1 jogo antigo' : `Há ${falta} jogos antigos`} por registar</span><b>Registar</b></button>` : '';
+  const tira = falta ? `<button class="tira" data-a="monte"><span>${falta === 1 ? 'Falta 1 jogo' : `Faltam ${falta} jogos`} para completar o caminho</span><b>Registar</b></button>` : '';
   if (!p) {
-    $('hQuando').textContent = ''; $('hVerbo').textContent = 'Sem jogos'; $('hAdv').textContent = 'marcados'; $('hOnde').textContent = '';
+    $('hQuando').textContent = ''; $('hJogo').innerHTML = '<span class="sem">Sem jogos marcados</span>'; $('hOnde').textContent = '';
     $('hPainel').innerHTML = `<button class="bt ouro" data-a="novo">Adicionar o próximo jogo</button>${tira}`;
   } else {
     const h = p.data === hojeStr();
     $('hQuando').textContent = (h ? 'Hoje' : dia(p, { weekday: 'long', day: 'numeric', month: 'long' })).replace(/^./, c => c.toUpperCase()) + (p.hora ? ', ' + p.hora : '');
-    $('hVerbo').textContent = VERBO[p.onde]; $('hAdv').textContent = p.adv; $('hOnde').textContent = p.comp;
+    $('hJogo').innerHTML = duelo(p); $('hOnde').innerHTML = `<b>${esc(recinto(p))}</b>${esc(p.comp)}`;
     $('hPainel').innerHTML = comecou(p)
       ? `<button class="bt ouro" data-a="registar">Registar o jogo</button>${tira}`
-      : `<h3>Onde vais ver?</h3><div class="locais">${botoesLocal(p.log?.local, 'Não vou')}</div>` + (viu(p) ? `<button class="tira" data-a="quem"><span>${p.log.quem?.length ? 'Com ' + esc(p.log.quem.join(', ')) : 'Vais ver com alguém?'}</span><b>${p.log.quem?.length ? 'Mudar' : 'Dizer com quem'}</b></button>` : tira);
+      : `<h3>Onde vais ver?</h3><div class="locais">${botoesLocal(p.log?.local, 'Não vou')}</div>` + (viu(p) ? `<button class="tira" data-a="${p.log.quem?.length ? 'mudar' : 'quem'}"><span>${p.log.quem?.length ? 'Com ' + esc(p.log.quem.join(', ')) : 'Vais ver com alguém?'}</span><b>${p.log.quem?.length ? 'Mudar' : 'Dizer com quem'}</b></button>` : tira) + tiraPalpite(p);
+    if (comecou(p)) $('hPainel').innerHTML += tiraPalpite(p);
   }
-  const k = [$('hAdv').textContent, innerWidth, innerHeight].join();
-  if (k !== ajuste && $('hAdv').clientWidth) { // O nome ocupa toda a largura que tiver, sem partir palavras
-    ajuste = k; const a = $('hAdv'); a.style.fontSize = ''; let s = parseFloat(getComputedStyle(a).fontSize);
-    while (s > 40 && (a.scrollWidth > a.clientWidth || a.offsetHeight > s * 1.9)) a.style.fontSize = (s -= 3) + 'px';
-  }
-  cachecol.poe(js.filter(j => j.gf != null).map(malha)); if (!$('v-hoje').hidden && !$('app').hidden) cachecol.mede();
+  desenhaMapa(js);
   relogio();
 }
 function relogio() {
@@ -134,32 +138,169 @@ $('hPainel').onclick = async e => {
   const b = e.target.closest('button'); if (!b || !pronto) return;
   const a = b.dataset.a;
   if (a === 'monte') return abreMonte(); if (a === 'novo') return abreNovo();
-  if (a === 'registar') return abreFluxo(proximo.id); if (a === 'quem') return abreFluxo(proximo.id, 'quem');
-  if (b.dataset.l) { cachecol.empurra(2.5); poeLog(proximo.id, { ...proximo.log, local: b.dataset.l }, avisa); }
+  if (a === 'registar') return abreFluxo(proximo.id); if (a === 'mudar') return abreFluxo(proximo.id); if (a === 'quem') return abreFluxo(proximo.id, 'quem'); if (a === 'palpite') return abrePalpite(proximo); if (a === 'oficial') return abrePalpite(jogos().find(j => j.id === b.dataset.j), true);
+  if (b.dataset.l) { poeLog(proximo.id, { ...proximo.log, local: b.dataset.l }, avisa); }
 };
 
-let telaRolo = null;
+// ---------- Estilo visual, enquanto se escolhe ----------
+const ESTILOS = { relvado: 'Relvado', placar: 'Placar', luzes: 'Holofotes', camisola: 'Camisola' };
+let estilo = 'luzes'; try { const e = localStorage.getItem('estilo'); if (Object.hasOwn(ESTILOS, e)) estilo = e; } catch { }
+document.documentElement.dataset.estilo = estilo;
+const segEstilo = () => $('cEstilo').innerHTML = Object.entries(ESTILOS).map(([k, t]) => `<button type="button" data-e="${k}" aria-pressed="${estilo === k}">${t}</button>`).join('');
+$('cEstilo').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; estilo = document.documentElement.dataset.estilo = b.dataset.e; try { localStorage.setItem('estilo', estilo); } catch { } segEstilo(); desenha(); };
+
+// ---------- Caminho dos jogos ----------
+const COMP = { 'Liga Portugal': ['liga', 'Liga'], 'Liga dos Campeões': ['champions', 'Champions'], 'Taça de Portugal': ['taca', 'Taça de Portugal'], 'Taça da Liga': ['tacaliga', 'Taça da Liga'] };
+const comp = j => COMP[j.comp] || ['outra', j.comp];
+// A paragem junta tudo: ícone da competição, cor do resultado e, no canto, onde a pessoa viu
+const miolo = j => `<svg aria-hidden="true"><use href="#c-${comp(j)[0]}"/></svg>${j.gf == null ? '' : `<em>${marcador(j)}</em>` + (j.log?.local ? `<i class="lg"><svg><use href="#i-${j.log.local}"/></svg></i>` : '<i></i>')}`;
+const noFim = () => $('rolo').scrollTop + $('rolo').clientHeight > $('rolo').scrollHeight - 60;
+const vaiAoFim = suave => $('rolo').scrollTo({ top: $('rolo').scrollHeight, behavior: suave ? 'smooth' : 'instant' });
+let assMapa = '';
+function desenhaMapa(js) {
+  const w = $('mapa').clientWidth; if (!w) return;
+  const p = proximo, l = js.filter(j => j.gf != null || (p && quando(j) <= quando(p))), k = JSON.stringify([w, estilo, p?.id, l.map(malha)]);
+  if (k === assMapa) return; const fim = noFim() || !assMapa, z = escala(w); assMapa = k; fechaBalao(); $('mapa').style.setProperty('--z', z);
+  const pos = l.map((j, i) => ({ j, x: faixaX(j.onde, w), y: (90 + i * 82) * z, res: letra(j) })), h = (90 + (l.length - 1) * 82 + 46) * z;
+  $('mapa').style.height = h + 'px'; desenhaCaminho($('caminho'), pos, w, h, estilo);
+  let mes = '';
+  $('paragens').innerHTML = pos.map(({ j, x, y }) => {
+    const m = dia(j, { month: 'long' }), novo = m !== mes, mesAnt = mes; mes = m; const prox = j.id === p?.id, nome = comp(j)[1];
+    const estado = j.gf == null ? 'próximo jogo' : { v: 'vitória', e: 'empate', d: 'derrota' }[letra(j)];
+    return (novo && mesAnt ? `<li class="mes" style="top:${y - 41 * z}px" aria-hidden="true">${esc(m.slice(0, 3))}</li>` : '') +
+      `<li style="top:${y}px;--x:${x}px"><button class="stop ${letra(j)}${prox ? ' prox' : ''}" data-id="${esc(j.id)}" aria-label="${esc(j.adv)}, ${esc(nome)}, ${ONDE[j.onde].toLowerCase()}, ${esc(dia(j))}, ${estado}">${miolo(j)}</button></li>`;
+  }).join('');
+  if (fim && vista === 'hoje') vaiAoFim();
+}
+function fechaBalao() { $('balao').hidden = true; document.querySelector('.stop.aberto')?.classList.remove('aberto'); }
+function abreBalao(b) {
+  const j = jogos().find(x => x.id === b.dataset.id), B = $('balao'), l = j.log, aberto = b.classList.contains('aberto'); fechaBalao(); if (aberto) return;
+  if (j.gf == null) return vaiAoFim(true);
+  b.classList.add('aberto');
+  const eq = [['Sporting', j.gf], [j.adv, j.ga]]; if (j.onde === 'fora') eq.reverse();
+  const det = [l?.local && LOCAIS[l.local], l?.nota && 'nota ' + l.nota, l?.quem?.length && 'com ' + l.quem.join(', ')].filter(Boolean).join(', ');
+  B.innerHTML = `<div class="eq">${eq.map(([n, g]) => `<b>${esc(n)}</b><b>${+g}</b>`).join('')}</div><p>${esc(j.comp)}, ${esc(dia(j))}<br>${det ? esc(det) : 'Ainda não disseste onde viste.'}</p><button class="bt ${det ? 'tinta' : 'ouro'}" data-id="${esc(j.id)}">${det ? 'Ver bilhete' : 'Dizer onde vi'}</button>`;
+  // À esquerda da paragem, dentro do ecrã
+  B.hidden = false; const V = $('v-hoje').getBoundingClientRect(), r = b.getBoundingClientRect(), y = r.top + r.height / 2 - V.top, alto = B.offsetHeight;
+  const t = Math.max(12, Math.min(V.height - alto - 12, y - alto / 2)); B.style.top = t + 'px'; B.style.left = Math.max(12, r.left - V.left - B.offsetWidth - 16) + 'px'; B.style.setProperty('--bico', Math.max(18, Math.min(alto - 18, y - t)) + 'px');
+}
+$('mapa').onclick = e => { const b = e.target.closest('button'); if (b) abreBalao(b); else fechaBalao(); };
+$('balao').onclick = e => { const b = e.target.closest('button'); if (b) { fechaBalao(); abre(b.dataset.id); } };
+document.addEventListener('pointerdown', e => { if (!$('balao').hidden && !e.target.closest('#balao, .stop')) fechaBalao(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('balao').hidden) { const b = document.querySelector('.stop.aberto'); fechaBalao(); b?.focus(); } });
+$('hBaixo').onclick = () => vaiAoFim(true);
+$('rolo').addEventListener('scroll', () => { const r = $('rolo'); $('hBaixo').hidden = r.scrollTop + r.clientHeight > r.scrollHeight - 160; if (!$('balao').hidden) fechaBalao(); }, { passive: true });
+function celebra(id) {
+  const b = document.querySelector(`#mapa .stop[data-id="${id}"]`); if (!b) return;
+  vaiAoFim(true); b.classList.add('novo'); setTimeout(() => b.classList.remove('novo'), 1800);
+}
+
+// ---------- Palpites de espectadores ----------
+// Cada um dá o seu palpite até ao apito inicial; até lá, ninguém vê os dos outros
+let esp = {}, paraEsp = null, meus = {}, espErro = '';
+const mil = n => Number(n).toLocaleString('pt-PT', { useGrouping: 'always' });
+const fecho = j => esp[j.id]?.fecho?.toDate?.() || quando(j);
+const refEsp = id => F.doc(fs, 'grupos', perfil.grupo, 'espectadores', id);
+const nomeDe = (uid, alt) => membros.find(m => m.id === uid)?.nome || alt || 'Alguém';
+const vencedores = d => {
+  const v = Object.entries(d?.votos || {}); if (!Number.isInteger(d?.oficial) || v.length < 2) return [];
+  const m = Math.min(...v.map(([, x]) => Math.abs(x.n - d.oficial))); return v.filter(([, x]) => Math.abs(x.n - d.oficial) === m).map(([u]) => u);
+};
+const porFechar = () => jogos().filter(j => esp[j.id] && esp[j.id].oficial == null && fecho(j) <= new Date());
+function tiraPalpite(p) {
+  if (!perfil?.grupo || !grupo || espErro) return '';
+  const f = porFechar()[0];
+  if (f) return `<button class="tira" data-a="oficial" data-j="${esc(f.id)}"><span>Quantos espectadores houve? ${esc(f.adv)}</span><b>Dizer</b></button>`;
+  if (fecho(p) <= new Date()) return '';
+  const m = meus[p.id]; return `<button class="tira" data-a="palpite"><span>${m == null ? 'Quantos espectadores vão estar?' : `O teu palpite: <strong>${mil(m)}</strong> espectadores`}</span><b>${m == null ? 'Dar palpite' : 'Mudar'}</b></button>`;
+}
+const redesenha = () => { if (user && !document.querySelector('dialog[open]')) desenha(); };
+function ligaEsp() {
+  const cod = perfil.grupo, uid = user.uid; paraEsp?.(); esp = {}; meus = {}; espErro = '';
+  paraEsp = F.onSnapshot(F.collection(fs, 'grupos', cod, 'espectadores'), s => {
+    esp = Object.fromEntries(s.docs.map(d => [d.id, d.data()]));
+    for (const id of Object.keys(esp)) if (id !== 'inicio' && esp[id].ja?.includes(uid) && meus[id] === undefined) {
+      meus[id] = null; F.getDoc(F.doc(fs, 'grupos', cod, 'espectadores', id, 'palpites', uid)).then(d => { if (d.exists()) { meus[id] = d.data().n; redesenha(); } }).catch(e => { console.error(e); delete meus[id]; });
+    }
+    redesenha();
+  }, e => { console.error(e); espErro = e.code === 'permission-denied' ? 'Os palpites ficam ativos quando quem gere a app publicar as regras novas no Firebase.' : 'Não consegui ler os palpites. Recarrega a página.'; redesenha(); });
+}
+const lerVotos = async id => Object.fromEntries((await F.getDocs(F.collection(fs, 'grupos', perfil.grupo, 'espectadores', id, 'palpites'))).docs.map(d => [d.id, d.data()]));
+const votosHtml = (v, of, g = []) => `<ul class="votos">${Object.entries(v).sort((a, b) => of == null ? a[1].n - b[1].n : Math.abs(a[1].n - of) - Math.abs(b[1].n - of)).map(([u, x]) => `<li class="${g.includes(u) ? 'ganhou' : ''}"><span>${esc(nomeDe(u, x.nome))}</span><b>${mil(x.n)}</b>${of == null ? '' : `<small>${x.n === of ? 'em cheio' : 'falhou por ' + mil(Math.abs(x.n - of))}</small>`}</li>`).join('')}</ul>`;
+let pj = null, pOficial = false;
+async function abrePalpite(j, oficial = false) {
+  if (!j || !perfil?.grupo) return; pj = j; pOficial = oficial; const d = esp[j.id];
+  const casa = j.onde === 'fora' ? `${j.adv} x Sporting` : `Sporting x ${j.adv}`, hora = fecho(j).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  $('pTit').textContent = oficial ? 'Quantos estiveram?' : 'Quantos vão estar?';
+  $('pTxt').textContent = `${casa}, ${dia(j)}. ` + (oficial ? 'Põe o número oficial e a app dá o ponto a quem ficou mais perto.' : `Podes mudar até às ${hora}. Até lá, ninguém vê os palpites dos outros.`);
+  const v = oficial ? d?.oficial : meus[j.id]; $('pNum').value = v == null ? '' : mil(v); $('pErro').textContent = ''; $('pOk').textContent = oficial ? 'Guardar número' : 'Guardar palpite';
+  const ja = (d?.ja || []).filter(u => u !== user.uid).map(u => nomeDe(u));
+  $('pLista').innerHTML = !oficial && ja.length ? `<p class="fino">Já ${ja.length === 1 ? 'deu' : 'deram'} palpite: ${esc(ja.join(', '))}</p>` : '';
+  $('dPalpite').showModal();
+  if (oficial) try { const x = d.votos || await lerVotos(j.id); if (pj === j) $('pLista').innerHTML = votosHtml(x); } catch (e) { console.error(e); $('pErro').textContent = 'Não consegui ler os palpites. Verifica a ligação.'; }
+}
+$('pNum').oninput = e => { const d = e.target.value.replace(/\D/g, '').slice(0, 6); e.target.value = d ? mil(+d) : ''; };
+$('pFecha').onclick = () => $('dPalpite').close();
+$('fPalpite').onsubmit = async e => {
+  e.preventDefault(); const erro = t => $('pErro').textContent = t, n = parseInt($('pNum').value.replace(/\D/g, ''), 10), j = pj, uid = user.uid;
+  if (!Number.isInteger(n) || n < 1 || n > 150000) return erro('Escreve um número entre 1 e 150 000.');
+  if (!navigator.onLine) return erro('Precisas de rede para isto, para ser justo para todos.');
+  if (!pOficial) {
+    if (fecho(j) <= new Date()) return erro('Os palpites para este jogo já fecharam.');
+    const ok = await grava(async () => {
+      if (!esp[j.id]) await F.setDoc(refEsp(j.id), { fecho: F.Timestamp.fromDate(quando(j)), ja: [] }).catch(async x => { if (!(await F.getDoc(refEsp(j.id))).exists()) throw x; });
+      await F.setDoc(F.doc(fs, 'grupos', perfil.grupo, 'espectadores', j.id, 'palpites', uid), { nome: perfil.nome, n });
+      if (!esp[j.id]?.ja?.includes(uid)) await F.updateDoc(refEsp(j.id), { ja: F.arrayUnion(uid) });
+    }, erro);
+    if (ok) { meus[j.id] = n; $('dPalpite').close(); desenha(); avisa('Palpite guardado. Agora é esperar pelo apito.'); } return;
+  }
+  let v; if (await grava(async () => { v = await lerVotos(j.id); await F.updateDoc(refEsp(j.id), { oficial: n, votos: v, por: uid }); }, erro)) {
+    esp = { ...esp, [j.id]: { ...esp[j.id], oficial: n, votos: v } }; const g = vencedores(esp[j.id]); $('dPalpite').close(); desenha();
+    avisa(g.length ? `Ponto para ${g.map(u => nomeDe(u)).join(' e ')}.` : 'Guardado. Sem ponto: só houve um palpite.');
+  }
+};
+function pontos() {
+  const t = {}; for (const m of membros) t[m.id] = 0; for (const [u, n] of Object.entries(esp.inicio?.iniciais || {})) t[u] = (t[u] || 0) + n;
+  for (const [id, d] of Object.entries(esp)) if (id !== 'inicio') for (const u of vencedores(d)) t[u] = (t[u] || 0) + 1;
+  const l = Object.entries(t).filter(([u, p]) => p || membros.some(m => m.id === u)).map(([u, p]) => ({ u, p })).sort((a, b) => b.p - a.p || nomeDe(a.u).localeCompare(nomeDe(b.u), 'pt'));
+  l.forEach((x, i) => x.lugar = i && l[i - 1].p === x.p ? l[i - 1].lugar : i + 1); return l;
+}
+function palpitesHtml() {
+  if (espErro) return `<p class="intro">${esc(espErro)}</p>`;
+  const js = jogos(), p = js.find(j => quando(j) > new Date() && j.gf == null), l = pontos(), nome = u => nomeDe(u, Object.values(esp).find(x => x.votos?.[u])?.votos[u].nome);
+  const m = p && meus[p.id], ja = p ? (esp[p.id]?.ja || []) : [], hist = js.filter(j => esp[j.id]?.oficial != null).reverse();
+  return `<p class="intro">Quem ficar mais perto do número de espectadores ganha 1 ponto.</p>
+    ${porFechar().map(j => `<div class="palpite"><div><h3>${esc(j.adv)}</h3><p>Os palpites fecharam. Falta o número oficial.</p></div><button class="bt ouro" data-of="${esc(j.id)}">Dizer quantos foram</button></div>`).join('')}
+    ${p ? `<div class="palpite"><div><h3>${esc(p.adv)}</h3><p>${esc(dia(p, { weekday: 'long', day: 'numeric', month: 'long' }))}${p.hora ? ', ' + esc(p.hora) : ''}</p>${m != null ? `<span class="n">${mil(m)}</span><p>o teu palpite</p>` : ''}<p class="fino">${ja.length ? `Já palpitaram: ${esc(ja.map(u => nomeDe(u)).join(', '))}` : 'Ainda ninguém deu palpite.'}</p></div><button class="bt ${m != null ? 'vazio' : 'ouro'}" data-pa="${esc(p.id)}">${m != null ? 'Mudar palpite' : 'Dar palpite'}</button></div>` : ''}
+    ${l.map(x => `<div class="pos${x.u === user.uid ? ' eu' : ''}${x.lugar === 1 && x.p ? ' lider' : ''}"><span class="n">${x.lugar}</span><div><h3>${esc(nome(x.u))}</h3></div><span class="n p">${x.p}<small>${x.p === 1 ? 'ponto' : 'pontos'}</small></span></div>`).join('')}
+    <button class="lig" id="gPontos">Já tínhamos pontos de antes</button>
+    ${hist.length ? `<h3 style="margin:34px 0 14px">Jogos anteriores</h3>${hist.map(j => `<div class="bloco"><p class="topo"><b>${esc(j.adv)}, ${esc(dia(j))}</b><button class="lig" data-of="${esc(j.id)}" aria-label="Corrigir o número de espectadores">${mil(esp[j.id].oficial)} espectadores</button></p>${votosHtml(esp[j.id].votos || {}, esp[j.id].oficial, vencedores(esp[j.id]))}</div>`).join('')}` : ''}`;
+}
+function abrePontos() {
+  $('ptErro').textContent = ''; $('ptLista').innerHTML = membros.map(m => `<label for="pt-${esc(m.id)}">${esc(m.nome)}<input id="pt-${esc(m.id)}" data-u="${esc(m.id)}" inputmode="numeric" maxlength="3" value="${+(esp.inicio?.iniciais?.[m.id] || 0)}"></label>`).join(''); $('dPontos').showModal();
+}
+$('ptFecha').onclick = () => $('dPontos').close();
+$('fPontos').onsubmit = async e => {
+  e.preventDefault(); const t = { ...esp.inicio?.iniciais };
+  for (const i of $('ptLista').querySelectorAll('input')) { const n = Number(i.value.trim() || 0); if (!Number.isInteger(n) || n < 0) return $('ptErro').textContent = 'Os pontos são números inteiros, de 0 para cima.'; t[i.dataset.u] = n; }
+  if (await grava(() => F.setDoc(refEsp('inicio'), { iniciais: t }), x => $('ptErro').textContent = x)) { esp = { ...esp, inicio: { iniciais: t } }; $('dPontos').close(); desenha(); }
+};
+
+
 function desenhaEpoca(js) {
   const pas = js.filter(j => j.gf != null || comecou(j)).reverse(), fut = js.filter(j => j.gf == null && !comecou(j)), falta = porRegistar(js).length;
   const c = conta(pas.filter(j => j.gf != null)), v = pas.filter(viu).length;
   const linha = j => {
     const l = j.log, d = l?.local ? [LOCAIS[l.local], l.nota && 'nota ' + l.nota, l.quem?.length && 'com ' + l.quem.join(', ')].filter(Boolean).join(', ') : j.gf == null && !comecou(j) ? j.comp : 'Por registar';
-    return `<button data-id="${esc(j.id)}"><span><strong>${esc(j.adv)}</strong><small>${esc(dia(j, { day: 'numeric', month: 'short' }))}, ${ONDE[j.onde]?.toLowerCase() || ''}</small><small class="${d === 'Por registar' ? 'falta' : ''}">${esc(d)}</small></span><span class="n ${j.gf == null ? 'hora' : ''}">${j.gf == null ? esc(j.hora || '') : marcador(j)}</span></button>`;
+    return `<button data-id="${esc(j.id)}"><span class="stop ${letra(j)}">${miolo(j)}</span><span><strong>${esc(j.adv)}</strong><small>${esc(dia(j, { day: 'numeric', month: 'short' }))}, ${ONDE[j.onde]?.toLowerCase() || ''}</small><small class="${d === 'Por registar' ? 'falta' : ''}">${esc(d)}</small></span><span class="n ${j.gf == null ? 'hora' : ''}">${j.gf == null ? esc(j.hora || '') : marcador(j)}</span></button>`;
   };
   $('v-epoca').innerHTML = `<div class="topo"><h2>A tua época</h2><button class="bt vazio" data-a="novo" aria-label="Adicionar jogo">Adicionar</button></div>
-    <p class="intro">${c.v} vitórias em ${plural(c.n)}. Viste ${v}.${falta ? ' O cachecol fica completo quando registares os que faltam.' : ''}</p>
+    <p class="intro">${c.v} vitórias em ${plural(c.n)}. Viste ${v}.${falta ? '' : ''}</p>
     ${falta ? `<button class="bt ouro" data-a="monte" style="margin-bottom:26px">Registar ${falta === 1 ? 'o que falta' : 'os ' + falta + ' que faltam'}</button>` : ''}
-    <div class="chave">${[['Ganhou', 'v', 'casa'], ['Empatou', 'e', 'casa'], ['Perdeu', 'd', 'casa'], ['No estádio', 'v', 'estadio'], ['No café', 'v', 'cafe'], ['Não vi', 'v', 'nao']].map(([t, r, l]) => `<span><img alt="" width="40" height="28" style="border-radius:4px;object-fit:cover" src="${retalho(r, l, 12, 8)}">${t}</span>`).join('')}</div>
-    <svg class="agulhas" viewBox="0 0 150 34" aria-hidden="true"><path d="M4 8L146 26M146 8L4 26" stroke="#ffca3a" stroke-width="5" stroke-linecap="round"/><circle cx="6" cy="8" r="6" fill="#eef4ee"/><circle cx="144" cy="8" r="6" fill="#eef4ee"/></svg>
-    <div class="rolo"><canvas id="rolo" aria-hidden="true"></canvas>${pas.map(linha).join('')}</div>
-    ${fut.length ? `<h3 style="margin:44px 0 6px">A seguir</h3><div class="rolo futuro">${fut.map(linha).join('')}</div>` : ''}
+    <div class="chave">${[['v', 'Ganhou'], ['e', 'Empatou'], ['d', 'Perdeu']].map(([k, t]) => `<span><span class="stop ${k}"></span>${t}</span>`).join('')}${Object.entries(LOCAIS).map(([k, t]) => `<span>${icone(k)}${t}</span>`).join('')}</div>
+    <div class="lista">${pas.map(linha).join('')}</div>
+    ${fut.length ? `<h3 style="margin:44px 0 6px">A seguir</h3><div class="lista">${fut.map(linha).join('')}</div>` : ''}
     <p class="fino">Resultados e calendário recolhidos a 22 de dezembro de 2026. Os seguintes são registados por ti.</p>`;
-  const k = JSON.stringify(pas.map(malha));
-  if (telaRolo?.k !== k) {
-    const t = document.createElement('canvas'), w = 16, carr = 14, h = 184 / carr; t.width = 13 * w; t.height = pas.length * 184;
-    tricota(t.getContext('2d'), pas.map(malha), { w, h, cols: 13, carreiras: carr }); telaRolo = { k, t };
-  }
-  const r = $('rolo'); r.width = telaRolo.t.width; r.height = telaRolo.t.height; r.style.height = pas.length * 92 + 'px'; if (r.height) r.getContext('2d').drawImage(telaRolo.t, 0, 0);
 }
 $('v-epoca').onclick = e => { const b = e.target.closest('button'); if (!b || !pronto) return; if (b.dataset.a === 'monte') abreMonte(); else if (b.dataset.a === 'novo') abreNovo(); else if (b.dataset.id) abre(b.dataset.id); };
 
@@ -173,7 +314,7 @@ function veredicto(js) {
   const x = conta(a), y = conta(b), d = x.p - y.p;
   return { S, a, b, na, nb, x, y, d, t: d >= 10 ? t[0] : d <= -10 ? t[1] : t[2] };
 }
-const quadrados = l => `<div class="quad">${l.map((j, i) => `<i style="--i:${i};background-image:url(${retalho(letra(j))})" title="${esc(j.adv)} ${marcador(j)}"></i>`).join('')}</div>`;
+const quadrados = l => `<div class="quad">${l.map((j, i) => `<i style="--i:${i};background:${CORES[letra(j)]};color:${letra(j) === 'e' ? '#04241a' : '#fff'}" title="${esc(j.adv)} ${marcador(j)}">${{ v: 'V', e: 'E', d: 'D' }[letra(j)]}</i>`).join('')}</div>`;
 let assSorte = '';
 function desenhaSorte(js) {
   const v = veredicto(js), S = v.S, ass = JSON.stringify(js.map(j => [j.id, j.gf, j.ga, j.log])) + pronto; if (ass === assSorte) return; assSorte = ass;
@@ -191,8 +332,8 @@ function desenhaSorte(js) {
     <div class="lados">${lado(v.na, v.x, v.a)}${lado(v.nb, v.y, v.b)}</div>
     <button class="bt ouro" data-a="partilha" style="margin-bottom:44px">Partilhar o veredicto</button>
     <div class="bloco"><div class="fact">${factos.map(([n, t]) => `<div><span class="n">${n}</span><p>${t}</p></div>`).join('')}</div></div>
-    <div class="bloco"><h3>Com quem dá mais sorte</h3>${gente.length ? `<div class="gente">${gente.map(x => `<div><p>${esc(x.t)}<span>${x.v} vitórias em ${plural(x.n)}</span></p><div class="fio"><i style="width:${x.p}%;background-image:url(${retalho('v', 'casa', 12, 4)})"></i></div></div>`).join('')}</div>` : '<p class="intro">Diz com quem viste cada jogo e descobre quem dá azar. Toca num jogo da Época para o editar.</p>'}</div>
-    <div class="bloco"><h3>As tuas notas</h3>${R.length ? `<p class="intro" style="margin-bottom:0">Média de ${num(R.reduce((s, j) => s + j.log.nota, 0) / R.length)} em ${plural(R.length)}. Toca numa coluna para abrir o jogo.</p><div class="notas">${R.map(j => `<button data-id="${esc(j.id)}" aria-label="${esc(j.adv)}, nota ${+j.log.nota}">${+j.log.nota}<i style="height:${+j.log.nota * 15}px;background-image:url(${retalho(letra(j), 'casa', 3, 4)})"></i></button>`).join('')}</div>` : '<p class="intro">Dá nota a um jogo e ele aparece aqui.</p>'}</div>`;
+    <div class="bloco"><h3>Com quem dá mais sorte</h3>${gente.length ? `<div class="gente">${gente.map(x => `<div><p>${esc(x.t)}<span>${x.v} vitórias em ${plural(x.n)}</span></p><div class="fio"><i style="width:${x.p}%"></i></div></div>`).join('')}</div>` : '<p class="intro">Diz com quem viste cada jogo e descobre quem dá azar. Toca num jogo da Época para o editar.</p>'}</div>
+    <div class="bloco"><h3>As tuas notas</h3>${R.length ? `<p class="intro" style="margin-bottom:0">Média de ${num(R.reduce((s, j) => s + j.log.nota, 0) / R.length)} em ${plural(R.length)}. Toca numa coluna para abrir o jogo.</p><div class="notas">${R.map(j => `<button data-id="${esc(j.id)}" aria-label="${esc(j.adv)}, nota ${+j.log.nota}">${+j.log.nota}<i style="height:${+j.log.nota * 15}px;background:${CORES[letra(j)]}"></i></button>`).join('')}</div>` : '<p class="intro">Dá nota a um jogo e ele aparece aqui.</p>'}</div>`;
 }
 $('v-sorte').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'monte') abreMonte(); else if (b.dataset.a === 'partilha') partilha(b); else if (b.dataset.id) abre(b.dataset.id); };
 
@@ -201,7 +342,7 @@ async function cartao() {
   const js = jogos(), v = veredicto(js), c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, g = c.getContext('2d');
   await Promise.all(['900 100px "Sofia Sans Extra Condensed"', '700 40px "Sofia Sans"'].map(f => document.fonts.load(f)));
   const gr = g.createRadialGradient(900, 0, 50, 700, 300, 1300); gr.addColorStop(0, '#11815a'); gr.addColorStop(1, '#00382a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  const t = textura(js.filter(j => j.gf != null).map(malha)).tela;
+  const t = textura(RISCAS).tela;
   g.save(); g.translate(880, -90); g.rotate(0.09); g.shadowColor = '#0009'; g.shadowBlur = 40; g.shadowOffsetX = 24; g.shadowOffsetY = 24; g.drawImage(t, -150, 0, 300, 1420); g.restore();
   g.fillStyle = '#eef4ee'; g.font = '900 150px "Sofia Sans Extra Condensed"';
   let l = '', y = 230; for (const p of v.t.split(' ')) { if (l && g.measureText(l + ' ' + p).width > 600) { g.fillText(l, 70, y); y += 132; l = p; } else l = l ? l + ' ' + p : p; } g.fillText(l, 70, y);
@@ -221,7 +362,8 @@ async function partilha(b) {
 }
 
 // ---------- Grupo ----------
-let erroGrupo = '', convite = '';
+let erroGrupo = '', convite = '', aba = 'palpites';
+$('v-grupo').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const j = jogos().find(x => x.id === (b.dataset.pa || b.dataset.of)); if (b.dataset.aba) { aba = b.dataset.aba; desenhaGrupo(); } else if (j) abrePalpite(j, !!b.dataset.of); else if (b.id === 'gPontos') abrePontos(); });
 const erroG = t => { erroGrupo = t; const e = $('gErro'); if (e) e.textContent = t; };
 function desenhaGrupo() {
   const v = $('v-grupo'), tem = !!perfil?.grupo;
@@ -233,8 +375,9 @@ function desenhaGrupo() {
     $('fJunta').onsubmit = junta; $('fCria').onsubmit = cria; return;
   }
   const l = membros.map(m => ({ ...m, ok: m.nS >= 5, p: m.nS ? Math.round(100 * m.vS / m.nS) : 0 })).sort((a, b) => b.ok - a.ok || (a.ok ? b.p - a.p : 0) || b.nS - a.nS || String(a.nome).localeCompare(b.nome, 'pt'));
-  v.innerHTML = `<h2>${esc(grupo?.nome || 'O teu grupo')}</h2><p class="intro">Percentagem de vitórias do Sporting nos jogos que cada um viu. Entras na classificação com 5 jogos vistos.</p>
-    ${l.map((m, i) => `<div class="pos${m.id === user?.uid ? ' eu' : ''}${m.ok && !i ? ' lider' : ''}"><span class="n">${m.ok ? i + 1 : ''}</span><div><h3>${esc(m.nome)}</h3><small>${m.ok ? `${+m.vS} vitórias em ${plural(+m.nS)}` : `Faltam ${5 - m.nS} para entrar`}</small></div><span class="n p">${m.ok ? m.p + '%' : ''}</span>${m.ok ? `<div class="fio"><i style="width:${m.p}%;background-image:url(${retalho('v', 'casa', 12, 4)})"></i></div>` : ''}</div>`).join('')}
+  const sorte = `<p class="intro">Percentagem de vitórias do Sporting nos jogos que cada um viu. Entras na classificação com 5 jogos vistos.</p>
+    ${l.map((m, i) => `<div class="pos${m.id === user?.uid ? ' eu' : ''}${m.ok && !i ? ' lider' : ''}"><span class="n">${m.ok ? i + 1 : ''}</span><div><h3>${esc(m.nome)}</h3><small>${m.ok ? `${+m.vS} vitórias em ${plural(+m.nS)}` : `Faltam ${5 - m.nS} para entrar`}</small></div><span class="n p">${m.ok ? m.p + '%' : ''}</span>${m.ok ? `<div class="fio"><i style="width:${m.p}%"></i></div>` : ''}</div>`).join('')}`;
+  v.innerHTML = `<h2>${esc(grupo?.nome || 'O teu grupo')}</h2><div class="seg abas">${[['palpites', 'Palpites'], ['sorte', 'Quem dá sorte']].map(([k, t]) => `<button data-aba="${k}" aria-pressed="${aba === k}">${t}</button>`).join('')}</div>${aba === 'palpites' ? palpitesHtml() : sorte}
     <div class="acoes"><button class="bt ouro" id="gConvida">Convidar amigos</button><button class="bt vazio" id="gSai">Sair do grupo</button></div><p>Código do grupo: <b id="gCodigo">${esc(perfil.grupo)}</b></p><p class="erro" id="gErro" role="alert">${esc(erroGrupo)}</p>`;
   $('gConvida').onclick = convida; $('gSai').onclick = saiGrupo;
 }
@@ -247,7 +390,7 @@ async function sincroniza(js) {
   try { await F.setDoc(F.doc(fs, 'grupos', perfil.grupo, 'membros', user.uid), d); } catch (e) { console.error(e); ultimo = ''; }
 }
 async function ligaGrupo() {
-  paraGrupo?.(); paraGrupo = null; membros = []; grupo = null; ultimo = ''; $('v-grupo').innerHTML = ''; desenhaGrupo();
+  paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; esp = {}; meus = {}; membros = []; grupo = null; ultimo = ''; if (perfil?.grupo) $('v-grupo').innerHTML = ''; desenhaGrupo();
   const cod = perfil?.grupo, uid = user?.uid; if (!cod) return;
   try {
     const g = await F.getDoc(F.doc(fs, 'grupos', cod)); if (user?.uid !== uid || perfil?.grupo !== cod) return;
@@ -257,7 +400,7 @@ async function ligaGrupo() {
     if (!(await F.getDoc(eu).catch(() => null))?.exists()) await F.setDoc(eu, { nome: perfil.nome, nS: 0, vS: 0, nN: 0, vN: 0 });
     if (user?.uid !== uid || perfil?.grupo !== cod) return;
     paraGrupo = F.onSnapshot(F.collection(fs, 'grupos', cod, 'membros'), s => { membros = s.docs.map(d => ({ ...d.data(), id: d.id })); desenhaGrupo(); }, e => { console.error(e); erroG('Não consegui ler a classificação.'); });
-    desenha();
+    ligaEsp(); desenha();
   } catch (e) { console.error(e); erroG('Não consegui abrir o grupo. Verifica a ligação.'); }
 }
 const gravaPerfil = d => F.setDoc(F.doc(fs, 'utilizadores', user.uid), d);
@@ -280,7 +423,7 @@ async function convida() {
 }
 async function saiGrupo() {
   const b = $('gSai'); if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'Confirmar saída'; return; }
-  const c = perfil.grupo, p = { ...perfil, grupo: null }; paraGrupo?.(); paraGrupo = null;
+  const c = perfil.grupo, p = { ...perfil, grupo: null }; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null;
   if (await grava(async () => { await F.deleteDoc(F.doc(fs, 'grupos', c, 'membros', user.uid)); await gravaPerfil(p); }, erroG)) perfil = p; ligaGrupo();
 }
 
@@ -292,6 +435,7 @@ function desenha() {
 
 // ---------- Registo passo a passo ----------
 let fx = null;
+const rascunhos = new Map(); // Fechar a meio não deita fora o que já foi preenchido
 function passos() {
   const { j, d } = fx, fim = j.gf != null || comecou(j);
   const p = ['onde']; if (!j.oficial && fim) p.push('resultado'); if (d.local === 'nao') return p;
@@ -300,7 +444,7 @@ function passos() {
 const TIT = { onde: 'Onde viste?', resultado: 'Como ficou?', nota: 'Que nota lhe dás?', mvp: 'Quem foi o melhor?', quem: 'Com quem?' };
 function abreFluxo(id, passo = 'onde') {
   const j = jogos().find(x => x.id === id); if (!j || !pronto) return;
-  fx = { j, d: { quem: [], com: '', mvp: '', nota: null, ...structuredClone(j.log || {}) }, p: passo }; $('dFluxo').showModal(); passo_();
+  fx = { j, d: { quem: [], com: '', mvp: '', nota: null, ...structuredClone(j.log || {}), ...rascunhos.get(id) }, p: passo }; $('dFluxo').showModal(); passo_();
 }
 function abre(id) { const j = jogos().find(x => x.id === id); if (!j || !pronto) return; j.log?.local && j.gf != null ? abreBilhete(j) : abreFluxo(id); }
 const nomes = () => [...new Set(Object.values(logs).flatMap(l => l.quem || []))];
@@ -319,7 +463,7 @@ function passo_(foco = true) {
     d.gf ??= 0; d.ga ??= 0;
   }
   if (p === 'nota') {
-    c.innerHTML = `<div class="nota"><span class="n" id="notaN">${d.nota ?? '?'}</span><p id="notaT">${d.nota ? NOTAS[d.nota] : 'Arrasta para dar nota'}</p></div><input type="range" id="notaR" min="1" max="10" step="1" value="${d.nota ?? 5}" aria-label="Nota do jogo" style="--malha:url(${retalho('v', 'estadio', 12, 6)})">`;
+    c.innerHTML = `<div class="nota"><span class="n" id="notaN">${d.nota ?? '?'}</span><p id="notaT">${d.nota ? NOTAS[d.nota] : 'Arrasta para dar nota'}</p></div><input type="range" id="notaR" min="1" max="10" step="1" value="${d.nota ?? 5}" aria-label="Nota do jogo">`;
     const r = $('notaR'), f = () => { d.nota = +r.value; $('notaN').textContent = d.nota; $('notaT').textContent = NOTAS[d.nota]; r.setAttribute('aria-valuetext', d.nota + ', ' + NOTAS[d.nota]); }; r.oninput = f; r.onclick = f;
   }
   if (p === 'mvp') {
@@ -343,6 +487,15 @@ $('fCorpo').onclick = e => {
 };
 $('fVolta').onclick = () => { const ps = passos(); fx.p = ps[Math.max(0, ps.indexOf(fx.p) - 1)]; passo_(); };
 $('fFecha').onclick = () => $('dFluxo').close();
+$('dFluxo').onclose = () => { if (fx) rascunhos.set(fx.j.id, fx.d); };
+// Depois de registar, diz o que aquele jogo mudou para a pessoa
+const efeito = (local, sem) => conta(jogos().filter(j => j.id !== sem && j.gf != null && j.log?.local === local));
+function impacto(j, era) {
+  const l = j.log.local; if (j.gf == null) return 'Guardado. Falta só o resultado.';
+  const abre = { v: 'Mais uma vitória.', e: 'Empate registado.', d: 'Esta dói.' }[letra(j)];
+  const n = efeito(l), onde = { estadio: 'No estádio', casa: 'No sofá', cafe: 'No café', nao: 'Sem ti a ver' }[l];
+  return n.n < 4 ? abre : `${abre} ${onde}, ${n.p === era.p ? `continuas com ${n.p}%` : `passaste de ${era.p}% para ${n.p}%`} de vitórias.`;
+}
 async function guardaFluxo() {
   const { j, d } = fx; if (!d.local) return;
   const fim = j.gf != null || comecou(j), limpo = { local: d.local, nota: d.nota ?? null, mvp: (d.mvp || '').trim(), quem: d.quem, com: (d.com || '').trim() };
@@ -350,8 +503,9 @@ async function guardaFluxo() {
   if (!j.oficial && fim && Number.isInteger(d.gf) && Number.isInteger(d.ga)) { limpo.gf = d.gf; limpo.ga = d.ga; }
   $('fSeg').disabled = $('fJa').disabled = true;
   const ok = await poeLog(j.id, limpo, t => $('fErro').textContent = t); $('fSeg').disabled = $('fJa').disabled = false;
-  if (!ok) return; logs = { ...logs, [j.id]: limpo }; $('dFluxo').close(); desenha();
-  if (fim && vista === 'hoje') setTimeout(() => cachecol.acende(j.id), 250); else if (fim) avisa('Guardado. O teu cachecol cresceu.'); 
+  if (!ok) return; const era = efeito(d.local, j.id); logs = { ...logs, [j.id]: limpo }; const novo = !j.log?.local || j.gf == null; fx = null; rascunhos.delete(j.id); $('dFluxo').close(); desenha();
+  if (fim && vista === 'hoje') setTimeout(() => celebra(j.id), 250);
+  if (ok === 'ok') avisa(fim && novo ? impacto(jogos().find(x => x.id === j.id), era) : 'Guardado.');
 }
 $('fFluxo').onsubmit = e => { e.preventDefault(); const ps = passos(), i = ps.indexOf(fx.p); if (i < ps.length - 1) { fx.p = ps[i + 1]; passo_(); } else guardaFluxo(); };
 $('fJa').onclick = guardaFluxo;
@@ -361,19 +515,25 @@ let monte = null;
 function abreMonte() { if (!pronto) return; const l = porRegistar(jogos()).reverse(); if (!l.length) return; monte = { l, i: 0 }; $('mErro').textContent = ''; $('dMonte').showModal(); carta(); }
 function carta() {
   const { l, i } = monte, j = l[i]; $('mVolta').style.visibility = i ? '' : 'hidden'; $('mProg').textContent = j ? `${i + 1} de ${l.length}` : '';
+  $('mResto').hidden = !j; $('mResto').dataset.c = ''; $('mResto').textContent = 'Não vi mais nenhum dos que faltam';
   $('mTit').textContent = j ? 'Onde viste este?' : 'Está tudo registado';
-  $('mCarta').innerHTML = j ? `<div class="carta"><h3>${esc(j.adv)}</h3><span class="n">${marcador(j)}</span><p>${esc(dia(j))}, ${ONDE[j.onde].toLowerCase()}, ${esc(j.comp)}</p></div>` : `<div class="carta"><p>O teu cachecol tem agora todos os jogos. Podes juntar notas e companhia a cada um na Época.</p><button type="button" class="bt ouro" id="mVer" style="margin-top:24px">Ver se dou sorte</button></div>`;
+  $('mCarta').innerHTML = j ? `<div class="carta"><h3>${esc(j.adv)}</h3><span class="n">${marcador(j)}</span><p>${esc(dia(j))}, ${ONDE[j.onde].toLowerCase()}, ${esc(j.comp)}</p></div>` : `<div class="carta"><p>O teu caminho tem agora todos os jogos. Podes juntar notas e companhia a cada um na Época.</p><button type="button" class="bt ouro" id="mVer" style="margin-top:24px">Ver se dou sorte</button></div>`;
   $('mLocais').innerHTML = j ? botoesLocal(logs[j.id]?.local) : ''; if (!j) $('mVer').onclick = () => { $('dMonte').close(); mudaVista('sorte'); };
 }
 $('mLocais').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; const j = monte.l[monte.i], d = { ...logs[j.id], local: b.dataset.l }; logs = { ...logs, [j.id]: d }; poeLog(j.id, d, t => $('mErro').textContent = `${j.adv}: ${t}`); monte.i++; carta(); };
+$('mResto').onclick = () => {
+  const b = $('mResto'), r = monte.l.slice(monte.i); if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = `Confirmar: não vi ${r.length === 1 ? 'este jogo' : 'estes ' + r.length + ' jogos'}`; return; }
+  for (const j of r) { const d = { ...logs[j.id], local: 'nao' }; logs = { ...logs, [j.id]: d }; poeLog(j.id, d, t => $('mErro').textContent = `${j.adv}: ${t}`); }
+  monte.i = monte.l.length; carta();
+};
 $('mVolta').onclick = () => { monte.i--; carta(); }; $('mFecha').onclick = () => $('dMonte').close(); $('dMonte').onclose = () => desenha();
 
 // ---------- Bilhete ----------
 let bj = null;
 function abreBilhete(j) {
   bj = j; const l = j.log, casa = ['Sporting', +j.gf], fora = [j.adv, +j.ga], eq = j.onde === 'fora' ? [fora, casa] : [casa, fora];
-  $('bCorpo').innerHTML = `<div class="bilhete"><canvas width="880" height="168" aria-hidden="true"></canvas><div class="c"><p style="margin:0 0 14px">${esc(j.comp)}, ${esc(dia(j, { weekday: 'long', day: 'numeric', month: 'long' }))}</p><div class="eq">${eq.map(([n, g]) => `<h3>${esc(n)}</h3><span class="n">${g}</span>`).join('')}</div>${l.com ? `<p><q>${esc(l.com)}</q></p>` : ''}${l.quem?.length ? `<p>Com ${esc(l.quem.join(', '))}</p>` : ''}</div><div class="talao"><span><b>${LOCAIS[l.local]}</b><small>lugar</small></span>${l.nota ? `<span><b>${+l.nota} em 10</b><small>nota</small></span>` : ''}${l.mvp ? `<span><b>${esc(l.mvp)}</b><small>melhor em campo</small></span>` : ''}</div></div>`;
-  tricota($('bCorpo').querySelector('canvas').getContext('2d'), [malha(j)], { w: 22, h: 24, cols: 40, carreiras: 7 });
+  $('bCorpo').innerHTML = `<div class="bilhete"><div class="riscas"></div><div class="c"><p style="margin:0 0 14px">${esc(j.comp)}, ${esc(dia(j, { weekday: 'long', day: 'numeric', month: 'long' }))}</p><div class="eq">${eq.map(([n, g]) => `<h3>${esc(n)}</h3><span class="n">${g}</span>`).join('')}</div>${l.com ? `<p><q>${esc(l.com)}</q></p>` : ''}${l.quem?.length ? `<p>Com ${esc(l.quem.join(', '))}</p>` : ''}</div><div class="talao"><span><b>${LOCAIS[l.local]}</b><small>lugar</small></span>${l.nota ? `<span><b>${+l.nota} em 10</b><small>nota</small></span>` : ''}${l.mvp ? `<span><b>${esc(l.mvp)}</b><small>melhor em campo</small></span>` : ''}</div></div>`;
+
   $('bErro').textContent = ''; $('bApaga').textContent = 'Apagar'; $('dBilhete').showModal();
 }
 $('bFecha').onclick = () => $('dBilhete').close(); $('bEdita').onclick = () => { $('dBilhete').close(); abreFluxo(bj.id); };
@@ -388,29 +548,27 @@ $('fNovo').onsubmit = async e => {
   e.preventDefault(); const d = { adv: $('nAdv').value.trim(), comp: $('nComp').value, data: $('nData').value, hora: $('nHora').value, onde: nOnde }, id = 'x' + d.data;
   if (!d.adv || !d.data || !d.onde) return $('nErro').textContent = 'Preenche o adversário, a data e onde se joga.';
   if ([...BASE, ...extra].some(j => j.data === d.data)) return $('nErro').textContent = 'Já existe um jogo nessa data.';
-  if (await grava(() => F.setDoc(cam('jogos', id), d), t => $('nErro').textContent = t)) { extra = [...extra.filter(x => x.id !== id), { ...d, id, gf: null, ga: null }]; $('dNovo').close(); desenha(); avisa('Jogo adicionado.'); }
+  if (await gravaJa(() => F.setDoc(cam('jogos', id), d), t => $('nErro').textContent = t)) { extra = [...extra.filter(x => x.id !== id), { ...d, id, gf: null, ga: null }]; $('dNovo').close(); desenha(); avisa('Jogo adicionado.'); }
 };
 
 // ---------- Conta ----------
-$('bConta').onclick=()=>{if(!user)return;$('cMail').textContent=user.email;$('cNome').value=perfil?.nome||'';$('cPass').value='';$('cErro').textContent='';$('dConta').showModal()};
+$('bConta').onclick=()=>{if(!user)return;segEstilo();$('cMail').textContent=user.email;$('cNome').value=perfil?.nome||'';$('cPass').value='';$('cErro').textContent='';$('dConta').showModal()};
 $('cFecha').onclick=()=>$('dConta').close();
-$('cSai').onclick=()=>{$('dConta').close();A.signOut(auth)};
+$('cSai').onclick=async()=>{
+  // Não deixa sair com registos por enviar, nem deixa dados no aparelho
+  const ok=await Promise.race([F.waitForPendingWrites(fs).then(()=>1),new Promise(r=>setTimeout(r,4000))]);
+  if(!ok)return erroC('Tens registos por enviar. Liga-te à internet antes de terminares a sessão.');
+  limpa();await A.signOut(auth);await limpaAparelho()};
+async function limpaAparelho(){try{await F.terminate(fs);await F.clearIndexedDbPersistence(fs)}catch(e){console.error(e)}location.reload()}
 const erroC=t=>$('cErro').textContent=t;
 $('fConta').onsubmit=async e=>{e.preventDefault();const nome=$('cNome').value.trim();if(!nome)return erroC('Escreve uma alcunha.');
   const p={...perfil,nome};if(await grava(()=>gravaPerfil(p),erroC)){perfil=p;$('dConta').close();desenha()}};
-const texto=(v,n)=>typeof v==='string'?v.slice(0,n):'';
-const golo=v=>Number.isInteger(v)&&v>=0&&v<=30;
-$('cImporta').onclick=async()=>{let d;try{d=JSON.parse($('cImp').value)}catch{return erroC('O texto não está completo. Copia-o outra vez do princípio ao fim.')}
-  const L2=Object.entries(d?.logs||{}).filter(([id,x])=>/^[jx]\d{4}-\d\d-\d\d$/.test(id)&&x&&Object.hasOwn(LOCAIS,x.local)).map(([id,x])=>['logs',id,{local:x.local,nota:Number.isInteger(x.nota)&&x.nota>=1&&x.nota<=10?x.nota:null,mvp:texto(x.mvp,60),quem:Array.isArray(x.quem)?x.quem.filter(q=>typeof q==='string').slice(0,20):[],com:texto(x.com,300),...(golo(x.gf)&&golo(x.ga)?{gf:x.gf,ga:x.ga}:{})}]);
-  const J2=Object.entries(d?.jogos||{}).filter(([id,x])=>/^x\d{4}-\d\d-\d\d$/.test(id)&&x?.data===id.slice(1)&&x.adv&&Object.hasOwn(ONDE,x.onde)).map(([id,x])=>['jogos',id,{adv:texto(x.adv,50),comp:texto(x.comp,50),data:x.data,hora:/^\d\d:\d\d$/.test(x.hora)?x.hora:'',onde:x.onde}]);
-  const T2=[...J2,...L2];if(!T2.length)return erroC('Não encontrei registos nesse texto.');
-  if(await grava(async()=>{for(let i=0;i<T2.length;i+=400){const b=F.writeBatch(fs);T2.slice(i,i+400).forEach(([c,id,x])=>b.set(F.doc(fs,'utilizadores',user.uid,c,id),x));await b.commit()}},erroC)){$('cImp').value='';erroC(`Importei ${L2.length} registos.`)}};
 $('cApaga').onclick=async()=>{erroC('');const b=$('cApaga');b.disabled=true;
   try{await A.reauthenticateWithCredential(user,A.EmailAuthProvider.credential(user.email,$('cPass').value));
-    for(const f of paraDados)f();paraDados=[];paraGrupo?.();paraGrupo=null;pronto=false;
+    for(const f of paraDados)f();paraDados=[];paraGrupo?.();paraGrupo=null;pronto=false;paraEsp?.();paraEsp=null;
     if(perfil?.grupo)await F.deleteDoc(F.doc(fs,'grupos',perfil.grupo,'membros',user.uid));
     for(const c of ['logs','jogos'])for(const d of (await F.getDocs(F.collection(fs,'utilizadores',user.uid,c))).docs)await F.deleteDoc(d.ref);
-    await F.deleteDoc(F.doc(fs,'utilizadores',user.uid));await A.deleteUser(user);$('dConta').close()}
+    await F.deleteDoc(F.doc(fs,'utilizadores',user.uid));await A.deleteUser(user);await limpaAparelho()}
   catch(e){console.error(e);erroC(ERROS[e.code]||'Não consegui apagar tudo. Recarrega a página e tenta outra vez.')}finally{b.disabled=false}};
 
 // ---------- Entrada ----------
@@ -418,7 +576,7 @@ const ERROS={'auth/invalid-credential':'Email ou palavra-passe errados.','auth/w
 let criar = false;
 function formulario(c) {
   criar = c; $('eInicio').hidden = true; $('fEntrada').hidden = false; $('lbNome').hidden = !c; $('eOk').textContent = c ? 'Criar conta' : 'Entrar';
-  $('eTroca').textContent = c ? 'Já tenho conta' : 'Criar conta'; $('eEsqueci').hidden = c; $('ePass').autocomplete = c ? 'new-password' : 'current-password'; $('eMsg').textContent = ''; $(c ? 'eNome' : 'eMail').focus();
+  $('eTroca').textContent = c ? 'Já tenho conta' : 'Criar conta'; $('eEsqueci').hidden = c; $('ePass').autocomplete = c ? 'new-password' : 'current-password'; $('eMsg').textContent = '';
 }
 $('eNova').onclick = () => formulario(true); $('eJa').onclick = () => formulario(false); $('eTroca').onclick = () => formulario(!criar);
 $('fEntrada').onsubmit = async e => {
@@ -432,16 +590,16 @@ $('fEntrada').onsubmit = async e => {
 $('eEsqueci').onclick = async () => { const m = $('eMail').value.trim(); if (!m) return $('eMsg').textContent = 'Escreve primeiro o teu email.'; try { await A.sendPasswordResetEmail(auth, m); $('eMsg').textContent = 'Se houver conta com esse email, vais receber um link. Vê também no spam.'; } catch (x) { $('eMsg').textContent = ERROS[x.code] || 'Não consegui enviar o email.'; } };
 
 function limpa() {
-  for (const f of paraDados) f(); paraDados = []; paraGrupo?.(); paraGrupo = null; logs = {}; extra = []; pronto = false; perfil = null; grupo = null; membros = []; ultimo = ''; assSorte = ''; erroGrupo = ''; $('v-grupo').innerHTML = ''; avisa('');
+  for (const f of paraDados) f(); paraDados = []; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; esp = {}; meus = {}; assMapa = ''; proximo = null; aba = 'palpites'; logs = {}; extra = []; pronto = false; perfil = null; grupo = null; membros = []; ultimo = ''; assSorte = ''; erroGrupo = ''; $('v-grupo').innerHTML = ''; avisa('');
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
 }
 async function entra(u) {
   limpa(); user = u; $('eCarrega').hidden = true; $('eInicio').hidden = !!u; $('fEntrada').hidden = true; $('entrada').hidden = !!u; $('app').hidden = !u; capa.mostra(!u);
-  if (!u) { cachecol.mostra(false); return; }
-  mudaVista('hoje'); desenha(); cachecol.mostra(true);
-  const uid = u.uid, t = setTimeout(() => avisa('Os registos estão a demorar a carregar. Verifica a ligação à internet.', true), 10000);
+  if (!u) { return; }
+  mudaVista('hoje'); desenha(); vaiAoFim();
+  const uid = u.uid, t = setTimeout(() => { if (Object.keys(logs).length) { pronto = true; desenha(); avisa('Rede fraca. Estás a ver os registos guardados no telemóvel.'); } else avisa('Os registos estão a demorar a carregar. Verifica a ligação à internet.', true); }, 7000);
   const erro = e => { console.error(e); clearTimeout(t); avisa('Não consegui ler os teus registos. Recarrega a página.', true); };
-  const ok = {}, chega = (k, s) => { if (!s.metadata.fromCache) ok[k] = 1; if (ok.a && ok.b) { clearTimeout(t); if (!pronto) avisa(''); pronto = true; } if (!$('dMonte').open) desenha(); };
+  const ok = {}, chega = (k, s) => { if (!s.metadata.fromCache || (!navigator.onLine && !s.empty)) ok[k] = 1; if (k === 'a' && ok.a && !navigator.onLine) ok.b = 1; if (ok.a && ok.b) { clearTimeout(t); if (!pronto) avisa(''); pronto = true; } if (!$('dMonte').open) desenha(); };
   const ouve = (c, k, f) => paraDados.push(F.onSnapshot(F.collection(fs, 'utilizadores', uid, c), { includeMetadataChanges: true }, s => { f(s); chega(k, s); }, erro));
   paraDados.push(() => clearTimeout(t));
   ouve('logs', 'a', s => logs = Object.fromEntries(s.docs.map(d => [d.id, d.data()])));
@@ -450,14 +608,14 @@ async function entra(u) {
     const s = await F.getDoc(F.doc(fs, 'utilizadores', uid)); if (user?.uid !== uid) return;
     if (s.exists()) perfil = s.data(); else { perfil = { nome: nomeNovo || u.email.split('@')[0].slice(0, 24), grupo: null }; await gravaPerfil(perfil); }
     nomeNovo = ''; const h = location.hash.match(/^#grupo-([A-Z0-9]{8})$/);
-    if (h && !perfil.grupo) { convite = h[1]; mudaVista('grupo'); }
+    if (h && !perfil.grupo) { convite = h[1]; if ($('gCod')) $('gCod').value = convite; mudaVista('grupo'); }
     await ligaGrupo(); desenha();
   } catch (e) { erro(e); }
 }
 setInterval(relogio, 1000);
 let antes = ''; // Redesenha quando o jogo começa ou muda o dia
 setInterval(() => { const k = hojeStr() + (proximo && comecou(proximo)); if (k !== antes) { if (user && !document.querySelector('dialog[open]')) { antes = k; desenha(); } } }, 5000);
-addEventListener('resize', () => user && desenhaHoje(jogos())); document.fonts?.ready.then(() => { ajuste = ''; if (user) desenhaHoje(jogos()); });
+addEventListener('resize', () => user && desenhaHoje(jogos()));
 $('entrada').hidden || capa.mostra(true);
 (async()=>{
   const c=window.FIREBASE_CONFIG;
@@ -465,9 +623,12 @@ $('entrada').hidden || capa.mostra(true);
   try{
     const v='https://www.gstatic.com/firebasejs/13.5.1/firebase-';
     const [app,a,f]=await Promise.all(['app','auth','firestore'].map(m=>import(v+m+'.js')));
-    A=a;F=f;const ap=app.initializeApp(c);auth=A.getAuth(ap);fs=F.getFirestore(ap);auth.languageCode='pt';
+    A=a;F=f;const ap=app.initializeApp(c);auth=A.getAuth(ap);fs=F.initializeFirestore(ap,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});auth.languageCode='pt';
     // Só para testes no computador
     if(window.EMULADOR&&location.hostname==='localhost'){A.connectAuthEmulator(auth,'http://localhost:9099',{disableWarnings:true});F.connectFirestoreEmulator(fs,'localhost',8080)}
     A.onAuthStateChanged(auth,entra);
   }catch(e){console.error(e);$('eCarrega').textContent='Não consegui ligar. Verifica a internet e recarrega a página.'}
 })();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error(e));
+// Se a rede faltou logo ao entrar, volta a tentar sozinho
+addEventListener('online',()=>{if(user&&!perfil)entra(user)});

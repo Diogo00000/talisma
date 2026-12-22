@@ -176,9 +176,10 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
 #pNum{font:900 64px/1 var(--tit);min-height:86px}#ptLista{display:grid;gap:12px}.tira strong{color:var(--ouro)}
 [autofocus]:focus{outline:0}
 @media(max-width:350px){.lista button{grid-template-columns:66px 1fr auto;gap:12px}.lista .stop{margin-left:0}}
-.palpite .n#gConta{font-size:64px;margin:4px 0 14px;font-variant-numeric:tabular-nums}.palpite .meu{color:var(--ouro);font:900 30px/1 var(--tit)}
+.palpite .n.pconta{font-size:64px;margin:4px 0 14px;font-variant-numeric:tabular-nums}.palpite .meu{color:var(--ouro);font:900 30px/1 var(--tit)}
 /* Anúncio do ponto */
 #dPonto{width:min(420px,100% - 32px);margin:auto;border-radius:26px;background:var(--ouro);color:var(--tinta);max-height:92dvh;overflow:auto}
 .ponto{padding:28px 24px 18px;display:grid;gap:10px}.ponto>p{font-weight:600}.ponto h2{font-size:64px;overflow-wrap:anywhere}.ponto .ofi{display:flex;align-items:baseline;gap:10px;margin-top:6px}.ponto .ofi .n{font-size:52px}
 .ponto .votos{background:#04241a14;border-radius:16px;padding:14px 16px;margin:2px 0 8px}.ponto .votos .ganhou{color:inherit;font-weight:700}.ponto .votos small{color:#04241ac7}.ponto .votos li:not(.ganhou){opacity:.82}
 .ponto .bt{background:var(--tinta);color:var(--la)}.ponto .lig{color:var(--tinta)}
+.tira .pconta{font-variant-numeric:tabular-nums;white-space:nowrap}

@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=8';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=8';
+import { Cachecol, textura } from './cachecol.js?v=9';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=9';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -121,7 +121,7 @@ function desenhaHoje(js) {
   relogio();
 }
 function relogio() {
-  const gc = $('gConta'), pc = gc && proxCasa(); if (pc) gc.textContent = hms((aberto(pc) ? fecho(pc) : quando(pc)) - new Date());
+  const pcs = document.querySelectorAll('.pconta'), pc = pcs.length && proxCasa(); if (pc) for (const e of pcs) e.textContent = hms((aberto(pc) ? fecho(pc) : quando(pc)) - new Date());
   const p = proximo, c = $('hConta'); if (!p || !p.hora) return c.textContent = '';
   const s = Math.floor((quando(p) - new Date()) / 1000);
   let n, t;
@@ -211,13 +211,15 @@ const vencedores = d => {
   const m = Math.min(...v.map(([, x]) => Math.abs(x.n - d.oficial))); return v.filter(([, x]) => Math.abs(x.n - d.oficial) === m).map(([u]) => u);
 };
 const porFechar = () => jogos().filter(j => esp[j.id] && esp[j.id].oficial == null && fecho(j) <= new Date());
-function tiraPalpite(p) {
-  if (perfil && !perfil.grupo) return '<button class="tira" data-a="grupo"><span>Palpites de espectadores</span><b>Começar</b></button>';
-  if (espErro) return '<button class="tira" data-a="grupo"><span>Palpites de espectadores por ativar</span><b>Ver</b></button>';
-  if (!perfil?.grupo || !grupo) return '';
-  const c = proxCasa(); if (!c) return '';
-  if (!aberto(c)) return c.id === p.id ? `<button class="tira" data-a="grupo"><span>Palpites de espectadores abrem no apito inicial</span><b>Ver</b></button>` : '';
-  const m = meus[c.id]; return `<button class="tira" data-a="palpite"><span>${m == null ? 'Quantos estão no estádio?' : `O teu palpite: <strong>${mil(m)}</strong> espectadores`}</span><b>${m == null ? 'Dar palpite' : 'Mudar'}</b></button>`;
+const textoConta = c => aberto(c) ? 'Palpites abertos, fecham daqui a' : 'Palpites abrem daqui a';
+const contador = c => `<strong class="pconta">${hms((aberto(c) ? fecho(c) : quando(c)) - new Date())}</strong>`;
+function tiraPalpite() {
+  if (!perfil) return ''; const c = proxCasa(), t = (b, a) => `<button class="tira" data-a="${a}"><span>${b[0]}</span><b>${b[1]}</b></button>`;
+  if (!perfil.grupo) return t([c ? `${textoConta(c)} ${contador(c)}` : 'Palpites de espectadores', 'Começar'], 'grupo');
+  if (espErro) return t(['Palpites de espectadores por ativar', 'Ver'], 'grupo');
+  if (!grupo || !c) return '';
+  if (!aberto(c)) return t([`${textoConta(c)} ${contador(c)}`, 'Ver'], 'grupo');
+  const m = meus[c.id]; return t([`${m == null ? 'Quantos estão no estádio?' : `O teu palpite: <strong>${mil(m)}</strong>.`} Fecha daqui a ${contador(c)}`, m == null ? 'Dar palpite' : 'Mudar'], 'palpite');
 }
 const redesenha = () => { if (user && !document.querySelector('dialog[open]')) desenha(); };
 function ligaEsp() {
@@ -308,7 +310,7 @@ function palpitesHtml() {
   const ab = p && aberto(p), palp = ja.length ? `<p class="fino">Já palpitaram: ${esc(ja.map(u => nomeDe(u)).join(', '))}</p>` : '';
   return `<p class="intro">Só nos jogos em casa e durante o jogo. Quem ficar mais perto do número oficial ganha 1 ponto.</p>
     ${porFechar().map(j => `<div class="palpite"><div><h3>${esc(j.adv)}</h3><p>Os palpites fecharam. O ponto é dado sozinho quando sair o número oficial.</p></div><button class="lig" data-of="${esc(j.id)}">Escrever eu o número</button></div>`).join('')}
-    ${!p ? '<div class="palpite"><p>Ainda não há outro jogo em casa marcado.</p></div>' : `<div class="palpite"><div><p>${ab ? 'Palpites abertos, fecham daqui a' : 'Os palpites abrem daqui a'}</p><span class="n" id="gConta"></span><h3>${esc(p.adv)}</h3><p>${esc(p.data === hojeStr() ? 'Hoje' : dia(p, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${esc(p.hora)}, em casa</p>${m != null ? `<p>O teu palpite: <b class="meu">${mil(m)}</b></p>` : ''}${ab ? palp : ''}</div>${ab ? `<button class="bt ${m != null ? 'vazio' : 'ouro'}" data-pa="${esc(p.id)}">${m != null ? 'Mudar palpite' : 'Dar palpite'}</button>` : ''}</div>`}
+    ${!p ? '<div class="palpite"><p>Ainda não há outro jogo em casa marcado.</p></div>' : `<div class="palpite"><div><p>${ab ? 'Palpites abertos, fecham daqui a' : 'Os palpites abrem daqui a'}</p><span class="n pconta"></span><h3>${esc(p.adv)}</h3><p>${esc(p.data === hojeStr() ? 'Hoje' : dia(p, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${esc(p.hora)}, em casa</p>${m != null ? `<p>O teu palpite: <b class="meu">${mil(m)}</b></p>` : ''}${ab ? palp : ''}</div>${ab ? `<button class="bt ${m != null ? 'vazio' : 'ouro'}" data-pa="${esc(p.id)}">${m != null ? 'Mudar palpite' : 'Dar palpite'}</button>` : ''}</div>`}
     ${l.map(x => `<div class="pos${x.u === user.uid ? ' eu' : ''}${x.lugar === 1 && x.p ? ' lider' : ''}"><span class="n">${x.lugar}</span><div><h3>${esc(nome(x.u))}</h3></div><span class="n p">${x.p}<small>${x.p === 1 ? 'ponto' : 'pontos'}</small></span></div>`).join('')}
     <button class="lig" id="gPontos">Já tínhamos pontos de antes</button>
     ${hist.length ? `<h3 style="margin:34px 0 14px">Jogos anteriores</h3>${hist.map(j => `<div class="bloco"><p class="topo"><b>${esc(j.adv)}, ${esc(dia(j))}</b><button class="lig" data-of="${esc(j.id)}" aria-label="Corrigir o número de espectadores">${mil(esp[j.id].oficial)} espectadores</button></p>${votosHtml(esp[j.id].votos || {}, esp[j.id].oficial, vencedores(esp[j.id]))}</div>`).join('')}` : ''}`;
@@ -405,11 +407,11 @@ const erroG = t => { erroGrupo = t; const e = $('gErro'); if (e) e.textContent =
 function desenhaGrupo() {
   const v = $('v-grupo'), tem = !!perfil?.grupo;
   if (!tem) {
-    if ($('gCod')) return;
+    if ($('gCod')) { const x = $('gProx'), c = proxCasa(); if (x && c) { x.querySelector('p').textContent = textoConta(c); x.querySelector('h3').textContent = c.adv; } return; }
     v.innerHTML = `<h2>Quantos estão no estádio?</h2><p class="intro">Nos jogos em casa, cada um dá o seu palpite durante o jogo e quem ficar mais perto ganha 1 ponto. Para jogarem, criem um grupo ou entrem com um código. O grupo também mostra quem dá mais sorte ao Sporting, mas nunca as tuas notas, comentários ou companhia.</p><p class="erro" id="gErro" role="alert" style="margin-bottom:14px">${esc(erroGrupo)}</p>
-      <div class="duo"><form id="fJunta" novalidate><h3>Tenho um código</h3><input id="gCod" aria-label="Código do grupo" maxlength="8" autocapitalize="characters" autocomplete="off" value="${esc(convite)}"><button class="bt ouro">Entrar no grupo</button></form>
+       ${(c => c ? `<div class="palpite" id="gProx"><div><p>${textoConta(c)}</p><span class="n pconta"></span><h3>${esc(c.adv)}</h3><p>${esc(c.data === hojeStr() ? 'Hoje' : dia(c, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${esc(c.hora)}, em casa</p></div></div>` : '')(proxCasa())}<div class="duo"><form id="fJunta" novalidate><h3>Tenho um código</h3><input id="gCod" aria-label="Código do grupo" maxlength="8" autocapitalize="characters" autocomplete="off" value="${esc(convite)}"><button class="bt ouro">Entrar no grupo</button></form>
       <form id="fCria" novalidate><h3>Criar um grupo</h3><input id="gNome" aria-label="Nome do grupo" placeholder="Nome do grupo" maxlength="40" autocomplete="off"><button class="bt vazio">Criar grupo</button></form></div>`;
-    $('fJunta').onsubmit = junta; $('fCria').onsubmit = cria; return;
+    $('fJunta').onsubmit = junta; $('fCria').onsubmit = cria; return relogio();
   }
   const l = membros.map(m => ({ ...m, ok: m.nS >= 5, p: m.nS ? Math.round(100 * m.vS / m.nS) : 0 })).sort((a, b) => b.ok - a.ok || (a.ok ? b.p - a.p : 0) || b.nS - a.nS || String(a.nome).localeCompare(b.nome, 'pt'));
   const sorte = `<p class="intro">Percentagem de vitórias do Sporting nos jogos que cada um viu. Entras na classificação com 5 jogos vistos.</p>

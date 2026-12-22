@@ -5,13 +5,13 @@
 <title>Talismã</title>
 <meta name="description" content="Regista os jogos do Sporting que vês e descobre se dás sorte ou azar.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#01462f">
+<meta name="theme-color" content="#014a32">
 <meta name="apple-mobile-web-app-title" content="Talismã">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=4">
+<link rel="stylesheet" href="estilo.css?v=5">
 <script src="config.js"></script>
 </head>
 <body>
@@ -25,7 +25,6 @@
   <symbol id="i-epoca" viewBox="0 0 32 32"><path d="M5 7h22v20H5zM5 13h22M11 4v5M21 4v5M10 18h4M18 18h4M10 22h4"/></symbol>
   <symbol id="i-sorte" viewBox="0 0 32 32"><path d="M16 15c-7-1-9-4-8-7s6-3 8 7zM16 15c1-7 4-9 7-8s3 6-7 8zM17 16c7 1 9 4 8 7s-6 3-8-7zM16 16c-1 7-4 9-7 8s-3-6 7-8zM17 17c1 5 3 8 6 12"/></symbol>
   <symbol id="i-grupo" viewBox="0 0 32 32"><path d="M9 28v-4M16 28v-4M23 28v-4M3 28V18h8.500V12h9v9H29v7z"/><path d="M16 9V4l4 1.500L16 7"/></symbol>
-  <symbol id="i-casinha" viewBox="0 0 32 32"><path d="M4 15L16 5l12 10M8 13v13h16V13M13 26v-7h6v7"/></symbol>
   <symbol id="i-aviao" viewBox="0 0 32 32"><path d="M28 5c-2-2-4-1-6 1l-4 4L6 7 4 9l10 6-5 5-4-1-2 2 5 3 3 5 2-2-1-4 5-5 6 10 2-2-3-12 4-4c2-2 3-4 2-5z"/></symbol>
   <symbol id="c-liga" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M16 10l5.500 4-2.100 6.500h-6.800L10.500 14zM16 10V4M21.500 14l6-2M19.400 20.500l3.600 5M12.600 20.500l-3.600 5M10.500 14l-6-2"/></symbol>
   <symbol id="c-champions" viewBox="0 0 32 32"><path d="M11 9h10c0 4-1 7-1.500 10-.3 2-1.500 3-3.500 3s-3.200-1-3.500-3C12 16 11 13 11 9zM11 10C6 9 4 12 6 15s5 3 6.500 5M21 10c5-1 7 2 5 5s-5 3-6.500 5M16 22v4M11 28h10"/><path d="M16 2l.8 1.700 1.900.2-1.400 1.300.4 1.800-1.700-.9-1.700.9.4-1.800-1.400-1.300 1.900-.2z" fill="currentColor" stroke="none"/></symbol>
@@ -61,11 +60,12 @@
 
 <!-- App -->
 <div id="app" hidden>
+  <div id="faixaTopo" aria-hidden="true"></div>
   <nav id="nav" aria-label="Principal">
     <button data-v="hoje"><svg><use href="#i-hoje"/></svg>Hoje</button>
     <button data-v="epoca"><svg><use href="#i-epoca"/></svg>Época</button>
     <button data-v="sorte"><svg><use href="#i-sorte"/></svg>Sorte</button>
-    <button data-v="grupo"><svg><use href="#i-grupo"/></svg>Grupo</button>
+    <button data-v="grupo"><svg><use href="#i-grupo"/></svg>Palpites</button>
   </nav>
   <button id="bConta" aria-label="A tua conta"></button>
   <p id="aviso" role="status" hidden></p>
@@ -73,13 +73,12 @@
     <section id="v-hoje" class="vista">
       <div class="cartaz">
         <p id="hQuando"></p>
-        <h1 id="hJogo"></h1>
+        <p id="hVerbo"></p><h1 id="hAdv"></h1>
         <p id="hOnde"></p>
         <p id="hConta"></p>
       </div>
       <div class="coluna">
-        <div id="rolo" tabindex="0" role="region" aria-label="Caminho da época. Desliza para cima para veres os jogos anteriores."><div id="mapa"><canvas id="caminho" aria-hidden="true"></canvas><ol id="paragens"></ol></div></div>
-        <div class="lados-mapa"><span><svg aria-hidden="true"><use href="#i-casinha"/></svg><small>Casa</small></span><span><svg aria-hidden="true"><use href="#i-aviao"/></svg><small>Fora</small></span></div>
+        <div id="rolo" tabindex="0" role="region" aria-label="Caminho da época. Desliza para cima para veres os jogos anteriores e para baixo para os que aí vêm."><div id="mapa"><canvas id="caminho" aria-hidden="true"></canvas><ol id="paragens"></ol></div></div>
         <button id="hBaixo" aria-label="Voltar ao próximo jogo" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6v20M7 17l9 9 9-9"/></svg></button>
       </div>
       <div id="hPainel" inert></div>
@@ -147,6 +146,6 @@
   <footer><button type="button" class="bt vazio" id="cFecha">Fechar</button><button class="bt ouro">Guardar</button></footer>
 </form></dialog>
 
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=13';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=13';
+import { Cachecol, textura } from './cachecol.js?v=14';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=14';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);

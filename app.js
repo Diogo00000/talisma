@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=17';
+import { Bola } from './bola.js?v=18';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -99,12 +99,12 @@ document.addEventListener('dblclick', e => e.preventDefault()); // Dois toques n
 const capa = new Bola($('telaEntrada'));
 
 // ---------- Vistas ----------
-// A entrada, o Hoje e os Palpites são ecrãs fixos; só a Época e a Estatística deslizam
-const prende = () => document.body.classList.toggle('fixo', !user || vista === 'hoje' || vista === 'grupo');
+// Todos os ecrãs são fixos. Na Época e na Estatística desliza só o conteúdo, por baixo do título
+const guardaCorrer = (v, faz) => { const y = v.querySelector('.desl')?.scrollTop || 0; faz(); const d = v.querySelector('.desl'); if (d) d.scrollTop = y; };
 const mudaJa = v => {
     vista = v; for (const x of ['hoje', 'epoca', 'sorte', 'grupo']) $('v-' + x).hidden = x !== v;
     document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    prende(); scrollTo(0, 0); if (v === 'hoje' && user) { sel = null; desenhaHoje(jogos()); centra(false); }
+    document.querySelectorAll('.desl').forEach(d => d.scrollTop = 0); if (v === 'hoje' && user) { sel = null; desenhaHoje(jogos()); centra(false); }
 };
 function mudaVista(v) { document.startViewTransition && v !== vista ? document.startViewTransition(() => mudaJa(v)) : mudaJa(v); }
 $('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) mudaVista(b.dataset.v); };
@@ -129,15 +129,18 @@ const COMP = { 'Liga Portugal': ['liga', 'Liga'], 'Liga dos Campeões': ['champi
 const comp = j => COMP[j.comp] || ['outra', j.comp];
 const selo = j => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#k-${comp(j)[0]}"/></svg>`;
 const COR = { v: '#2fd68d', e: '#a3b1aa', d: '#ff6f61', x: '#ffffff8a' };
-// Cor de cada adversário, para a luz do lado direito
+// Cor de cada adversário. A luz da equipa da casa fica à esquerda e a de fora à direita
 const LUZ = { 'Estoril Praia': '#ffd21f', 'Benfica': '#cf1229', 'Santa Clara': '#b80f2a', 'Famalicão': '#1b4fa3', 'Barcelona': '#17337a', 'Manchester City': '#74b2e2', 'Manchester United': '#c70101', 'FC Porto': '#0b4ea6', 'Braga': '#c8102e', 'Vitória SC': '#f4f4f0', 'Marítimo': '#c3162c', 'Nacional': '#f4f4f0', 'Rio Ave': '#f4f4f0', 'Gil Vicente': '#c9152b', 'Arouca': '#ffd21f', 'Moreirense': '#f4f4f0', 'Casa Pia': '#1c1c1c', 'Estrela da Amadora': '#b9122b', 'Alverca': '#b9122b', 'Académico de Viseu': '#1c1c1c', 'Roma': '#8e1f2f', 'Galatasaray': '#a3182c', 'Lens': '#e30613', 'LASK': '#1c1c1c', 'Shakhtar': '#f07d00' };
 let proximo = null, sel = null, corLuz = '', assCam = '', assJogo = '';
 const escolhido = js => js.find(j => j.id === sel) || proximo;
 const horaVota = j => j.onde === 'casa' && j.hora && aberto(j) && perfil?.grupo && !espErro;
 function luz(j) {
-  const h = LUZ[j?.adv] || '#8fa39a'; if (h === corLuz) return; corLuz = h;
-  const n = document.createElement('i'), v = [...document.querySelectorAll('.l2')]; n.className = 'l2'; n.style.cssText = `--c:${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' ')};opacity:0`;
-  $('luz').append(n); n.offsetWidth; n.style.opacity = 1; for (const x of v) { x.style.opacity = 0; setTimeout(() => x.remove(), 1000); }
+  const h = LUZ[j?.adv] || '#8fa39a', L = $('luz');
+  if (h !== corLuz) { // A cor nova nasce no lado onde está a antiga, para mudarem de cor enquanto trocam de lado
+    corLuz = h; const n = document.createElement('i'), v = [...document.querySelectorAll('.l2')]; n.className = 'l2'; n.style.cssText = `--c:${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' ')};opacity:0`;
+    L.append(n); n.offsetWidth; n.style.opacity = 1; for (const x of v) { x.style.opacity = 0; setTimeout(() => x.remove(), 1200); }
+  }
+  L.classList.toggle('fora', j?.onde === 'fora');
 }
 // O que se lê em grande: contador, palpite ou resultado, com uma linha por baixo
 function numero(j) {
@@ -149,12 +152,12 @@ function numero(j) {
 }
 const NO = { estadio: 'no estádio', casa: 'no sofá', cafe: 'no café', nao: '' };
 function acoes(j) {
-  const l = j.log, volta = proximo && j.id !== proximo.id ? `<button class="bt vazio" data-a="volta">${proximo.data === hojeStr() ? 'Voltar a hoje' : 'Próximo jogo'}</button>` : '', b = (a, t, k = 'ouro') => volta + `<button class="bt ${k}" data-a="${a}">${t}</button>`;
+  const l = j.log, volta = proximo ? `<button class="bt vazio volta" data-a="volta" inert>${proximo.data === hojeStr() ? 'Voltar a hoje' : 'Próximo jogo'}</button>` : '', b = (a, t, k = 'ouro') => volta + `<button class="bt ${k}" data-a="${a}">${t}</button>`;
   if (j.gf != null) return l?.local ? b('abre', 'Ver ficha') : b('abre', 'Registar');
   if (comecou(j)) return horaVota(j) ? (meus[j.id] != null ? b('palpite', 'Mudar palpite', 'vazio') : b('palpite', 'Quantos estão no estádio?')) : b('abre', 'Registar o jogo');
   if (!l?.local) return b('mudar', 'Onde vais ver?');
   const q = l.local !== 'nao' && l.quem?.length ? ' com ' + juntos(l.quem) : '';
-  return b('mudar', `${icone(l.local)}<span>${esc(l.local === 'nao' ? 'Não vais ver' : NO[l.local].replace('n', 'N') + (volta ? '' : q))}</span>`, 'vazio');
+  return b('mudar', `${icone(l.local)}<span>${esc(l.local === 'nao' ? 'Não vais ver' : NO[l.local].replace('n', 'N'))}${q ? `<i class="cq">${esc(q)}</i>` : ''}</span>`, 'vazio');
 }
 function pintaJogo(js) {
   const j = escolhido(js), J = $('jdentro'), Q = $('acao'); let h, a; Q.inert = !pronto; luz(j);
@@ -164,7 +167,7 @@ function pintaJogo(js) {
     h = `<p class="q">${dep && horaVota(j) ? 'A jogar' : dep && new Date() - quando(j) > 7200000 ? 'Acabou' : esc(d) + (j.gf == null && j.hora ? ', ' + esc(j.hora) : '')}</p>${frente(j)}<p class="l">${compEstadio(j)}</p><p class="c" id="hConta">${esc(n)}</p><p class="l" id="hSub">${esc(s)}</p>`; a = acoes(j);
   }
   const k = [j?.id, a, !!j && comecou(j), j?.gf].join('|'); if (k === assJogo) return relogio(); const primeiro = !assJogo; assJogo = k;
-  const f = () => { J.innerHTML = h; Q.innerHTML = a; cabe(); relogio(); };
+  const f = () => { J.innerHTML = h; Q.innerHTML = a; marcaVolta(); cabe(); relogio(); };
   if (primeiro || calma.matches || document.body.classList.contains('nacapa')) return f();
   clearTimeout(pintaJogo.t); $('v-hoje').classList.add('muda'); pintaJogo.t = setTimeout(() => { f(); $('v-hoje').classList.remove('muda'); }, 190);
 }
@@ -189,15 +192,20 @@ function desenhaCam(js) {
   marcaSel(); if (novo || !sel) centra(false);
 }
 function marcaSel() { const id = sel || proximo?.id, bu = document.querySelectorAll('.bu'); document.querySelectorAll('.p').forEach((p, i) => { const s = p.dataset.id === id; p.classList.toggle('sel', s); p.setAttribute('aria-pressed', s); bu[i].setAttribute('r', s ? 25 : 19); }); }
-function centra(suave) { const c = $('cam'), p = c.querySelector('.p.sel') || c.querySelector('.p:last-child'); if (p) c.scrollTo({ left: p.offsetLeft + 46 - c.clientWidth * (sel ? .5 : .66), behavior: suave && !calma.matches ? 'smooth' : 'instant' }); }
+// Onde a montanha tem de estar para o jogo escolhido (ou o próximo) ficar no sítio
+function alvo() { const c = $('cam'), p = c.querySelector('.p.sel') || c.querySelector('.p:last-child'); return p ? Math.max(0, Math.min(c.scrollWidth - c.clientWidth, p.offsetLeft + 46 - c.clientWidth * (sel ? .5 : .66))) : 0; }
+function centra(suave) { $('cam').scrollTo({ left: alvo(), behavior: suave && !calma.matches ? 'smooth' : 'instant' }); }
+const longe = () => $('cam').clientWidth > 0 && Math.abs($('cam').scrollLeft - alvo()) > 60;
+function marcaVolta() { const b = $('acao').querySelector('.volta'); if (!b) return; const on = !!sel || longe(); if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.inert = !on; } }
 function escolhe(id) { sel = id === proximo?.id ? null : id; pintaJogo(jogos()); marcaSel(); centra(true); }
 function desenhaHoje(js) { proximo = js.find(j => j.gf == null) || null; if (sel && (sel === proximo?.id || !js.some(j => j.id === sel))) sel = null; desenhaCam(js); marcaSel(); pintaJogo(js); lembra(js); }
+$('cam').addEventListener('scroll', marcaVolta, { passive: true });
 $('fio').onclick = e => { const p = e.target.closest('.p'); if (p) escolhe(p.dataset.id); };
 $('acao').onclick = e => {
   const a = e.target.closest('button')?.dataset.a; if (!a || !pronto) return; const j = escolhido(jogos());
   if (a === 'volta') escolhe(proximo.id); else if (a === 'novo') abreNovo(); else if (a === 'mudar') abreIda(j); else if (a === 'palpite') abrePalpite(j); else abre(j.id);
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && user && vista === 'hoje' && !janela() && sel) { sel = null; desenhaHoje(jogos()); centra(false); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && user && vista === 'hoje' && !janela() && (sel || longe())) { sel = null; desenhaHoje(jogos()); centra(false); } });
 // Só na primeira vez: lembra que há jogos antigos por registar
 function lembra(js) {
   if (!pronto || vista !== 'hoje' || document.body.classList.contains('nacapa') || janela()) return; const n = porRegistar(js).length; let ja = 1; try { ja = localStorage.getItem('dj-lembra'); if (n > 2 && !ja) localStorage.setItem('dj-lembra', 1); } catch { /* sem memória, não lembra */ }
@@ -376,12 +384,12 @@ function desenhaEpoca(js) {
     const s = f ? [o, (ONDE[j.onde] || '').toLowerCase(), l?.local && (l.local === 'nao' ? 'não vais ver' : NO[l.local] + (l.quem?.length ? ' com ' + juntos(l.quem) : ''))] : l?.local ? [o, l.local === 'nao' ? 'não viste' : NO[l.local] + (l.quem?.length ? ' com ' + juntos(l.quem) : ''), l.nota && 'nota ' + l.nota] : null;
     return `<button data-id="${esc(j.id)}"><span class="se" style="color:${COR[letra(j)]}">${selo(j)}</span><span><strong>${esc(j.adv)}</strong><small${s ? '' : ' class="falta"'}>${s ? esc(s.filter(Boolean).join(', ')) : 'Por registar'}</small></span><span class="${j.gf == null ? 'hora' : 'gs'}">${j.gf == null ? esc(j.hora || '') : marcador(j)}</span></button>`;
   };
-  $('v-epoca').innerHTML = `<div class="tg"><h2>Época</h2><button class="mais" data-a="novo" aria-label="Adicionar jogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-    <p class="intro">${c.v} vitórias em ${plural(c.n)}</p>
+  guardaCorrer($('v-epoca'), () => $('v-epoca').innerHTML = `<div class="tg"><h2>Época</h2><button class="mais" data-a="novo" aria-label="Adicionar jogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="desl"><p class="intro">${c.v} vitórias em ${plural(c.n)}</p>
     ${falta ? `<button class="bt ouro largo" data-a="monte">Registar ${falta === 1 ? 'o que falta' : 'os ' + falta + ' que faltam'}</button>` : ''}
     ${fut.length ? `<h3 class="gr">A seguir</h3><div class="lista">${fut.map(linha).join('')}</div>` : ''}
     <h3 class="gr">Já jogados</h3><div class="lista">${pas.map(linha).join('')}</div>
-    <p class="fino">Resultados e calendário recolhidos a 22 de dezembro de 2026. Os seguintes são registados por ti.</p>`;
+    <p class="fino">Resultados e calendário recolhidos a 22 de dezembro de 2026. Os seguintes são registados por ti.</p></div>`);
 }
 $('v-epoca').onclick = e => { const b = e.target.closest('button'); if (!b || !pronto) return; if (b.dataset.a === 'monte') abreMonte(); else if (b.dataset.a === 'novo') abreNovo(); else if (b.dataset.id) abre(b.dataset.id); };
 
@@ -401,7 +409,7 @@ function desenhaSorte(js) {
   const ass = JSON.stringify(js.map(j => [j.id, j.gf, j.ga, j.log])) + pronto + filtro; if (ass === assSorte) return; assSorte = ass;
   const T = js.filter(j => j.gf != null), S = T.filter(viu), l = filtro === 'vi' ? S : T, falta = porRegistar(js).length;
   const cab = `<div class="cab"><div class="tg"><h2>Estatística</h2></div><div class="seg flt">${[['vi', 'Os que vi'], ['todos', 'Todos']].map(([k, t]) => `<button data-f="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div></div>`;
-  if (!l.length) { $('v-sorte').innerHTML = `${cab}<div class="papel"><section class="ct so"><h3>Ainda não registaste jogos</h3><p class="sb">Diz onde viste cada jogo e as tuas estatísticas aparecem aqui. São 23 toques, menos de um minuto.</p>${falta ? '<button class="bt ouro" data-a="monte">Registar jogos</button>' : ''}</section></div>`.replace('23 toques', falta + (falta === 1 ? ' toque' : ' toques')); return; }
+  if (!l.length) { $('v-sorte').innerHTML = `${cab}<div class="papel desl"><section class="ct so"><h3>Ainda não registaste jogos</h3><p class="sb">Diz onde viste cada jogo e as tuas estatísticas aparecem aqui. São 23 toques, menos de um minuto.</p>${falta ? '<button class="bt ouro" data-a="monte">Registar jogos</button>' : ''}</section></div>`.replace('23 toques', falta + (falta === 1 ? ' toque' : ' toques')); return; }
   const c = conta(l), e = l.filter(j => letra(j) === 'e').length, d = c.n - c.v - e, gm = l.reduce((s, j) => s + j.gf, 0), gs = l.reduce((s, j) => s + j.ga, 0);
   const res = [['v', c.v, 'vitória', 'vitórias'], ['e', e, 'empate', 'empates'], ['d', d, 'derrota', 'derrotas']];
   const cards = [`<section class="ct lg2"><div class="tres"><div><b>${c.n}</b><span>${c.n === 1 ? 'jogo' : 'jogos'}</span></div><div><b>${c.p}%</b><span>vitórias</span></div><div><b>${gm}</b><span>golos</span></div></div>
@@ -422,11 +430,11 @@ function desenhaSorte(js) {
   S.forEach(j => j.log.mvp && (m[j.log.mvp] = (m[j.log.mvp] || 0) + 1)); const mm = Object.entries(m).sort((a, b) => b[1] - a[1])[0];
   const rec = [letra(mv) === 'v' && ['Maior vitória', placar(mv), mv.id], letra(pd) === 'd' && ['Pior derrota', placar(pd), pd.id], ['Vitórias seguidas', sv], ['Maior série sem perder', sp], ['Sem sofrer golos', plural(l.filter(j => !j.ga).length)], filtro === 'vi' && mm && ['O teu melhor em campo', `${mm[0]} (${mm[1]})`]].filter(Boolean);
   cards.push(carta_('Recordes', `<dl>${rec.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`));
-  $('v-sorte').innerHTML = `${cab}<div class="papel">${cards.join('')}<button class="bt ouro largo" data-a="partilha">Partilhar a minha época</button></div>`;
+  guardaCorrer($('v-sorte'), () => $('v-sorte').innerHTML = `${cab}<div class="papel desl">${cards.join('')}<button class="bt ouro largo" data-a="partilha">Partilhar a minha época</button></div>`);
 }
 $('v-sorte').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const { a, f, id } = b.dataset;
-  if (f) { filtro = f; desenhaSorte(jogos()); } else if (a === 'monte') abreMonte(); else if (a === 'partilha') partilha(b); else if (id) abre(id);
+  if (f) { filtro = f; desenhaSorte(jogos()); $('v-sorte').querySelector('.desl').scrollTop = 0; } else if (a === 'monte') abreMonte(); else if (a === 'partilha') partilha(b); else if (id) abre(id);
 };
 
 // Cartão para partilhar, com a montanha da época
@@ -465,7 +473,7 @@ function desenhaGrupo() {
   const v = $('v-grupo'), corre = v.querySelector('.rank')?.scrollTop || 0;
   if (!perfil?.grupo) {
     const c = proxCasa();
-    v.innerHTML = `<h2>Palpites</h2><p class="intro">Quantos espectadores estão no estádio? Nos jogos em casa, quem ficar mais perto ganha 1 ponto.</p>${c ? `<div class="palpite"><p>${textoConta(c)}</p><span class="c pconta"></span><h3>${esc(c.adv)}</h3><p>${esc(quandoTxt(c))}</p></div>` : ''}
+    v.innerHTML = `<div class="tg"><h2>Palpites</h2></div><p class="intro">Quantos espectadores estão no estádio? Nos jogos em casa, quem ficar mais perto ganha 1 ponto.</p>${c ? `<div class="palpite"><p>${textoConta(c)}</p><span class="c pconta"></span><h3>${esc(c.adv)}</h3><p>${esc(quandoTxt(c))}</p></div>` : ''}
       <div class="fundo"><button class="bt ouro" data-a="criar">Criar um grupo</button><button class="bt vazio" data-a="entrar">Tenho um código</button></div>`;
     return relogio();
   }
@@ -722,7 +730,7 @@ function passaCapa() {
 }
 async function entra(u) {
   limpa(); user = u; if (!u) $('eCarrega').hidden = true; clearTimeout(entra.t);
-  if (!u) { document.body.classList.add('nacapa'); document.body.classList.remove('parte'); $('entrada').classList.remove('form'); $('entrada').hidden = $('eInicio').hidden = false; $('fEntrada').hidden = true; $('app').hidden = true; prende(); capa.mostra(true); return; }
+  if (!u) { document.body.classList.add('nacapa'); document.body.classList.remove('parte'); $('entrada').classList.remove('form'); $('entrada').hidden = $('eInicio').hidden = false; $('fEntrada').hidden = true; $('app').hidden = true; capa.mostra(true); return; }
   const c = copia.le(u.uid); if (c) { logs = c.logs || {}; extra = c.extra || []; }
   $('app').hidden = false; vista = ''; mudaJa('hoje'); desenha(); centra(false); passaCapa();
   const uid = u.uid, t = setTimeout(() => { if (Object.keys(logs).length) { pronto = true; desenha(); avisa('Rede fraca. Estás a ver os registos guardados no telemóvel.'); } else avisa('Os registos estão a demorar a carregar. Verifica a ligação à internet.', true); }, 7000);
@@ -745,7 +753,7 @@ setInterval(relogio, 1000);
 let antes = ''; // Redesenha quando o jogo começa ou muda o dia
 setInterval(() => { const c = proxCasa(), k = hojeStr() + (proximo && comecou(proximo)) + (c ? c.id + aberto(c) : ''); if (k !== antes) { if (user && !janela()) { antes = k; desenha(); } } }, 5000);
 addEventListener('resize', () => { if (user) { cabe(); centra(false); } }); document.fonts?.ready.then(() => user && cabe());
-prende(); $('entrada').hidden || capa.mostra(true);
+$('entrada').hidden || capa.mostra(true);
 (async()=>{
   const c=window.FIREBASE_CONFIG;
   if(!c?.apiKey)return $('eCarrega').textContent='Falta preencher o ficheiro config.js.';

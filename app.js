@@ -1,6 +1,6 @@
-import { Cachecol, textura } from './cachecol.js?v=15';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=15';
-import { pintaGalhardete } from './galhardete.js?v=15';
+import { Cachecol, textura } from './cachecol.js?v=16';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=16';
+import { pintaGalhardete } from './galhardete.js?v=16';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -48,6 +48,13 @@ const malha = j => ({ id: j.id, res: letra(j), local: j.log?.local || null });
 const marcador = j => j.onde === 'fora' ? `${+j.ga}-${+j.gf}` : `${+j.gf}-${+j.ga}`;
 
 
+// Cópia dos registos neste aparelho, só para o primeiro ecrã sair logo certo; os verdadeiros chegam a seguir
+const copia = {
+  le(uid) { try { const c = JSON.parse(localStorage.getItem('fv-copia')); return c?.uid === uid ? c : null; } catch { return null; } },
+  poe(uid) { try { localStorage.setItem('fv-copia', JSON.stringify({ uid, logs, extra })); } catch { /* sem espaço, fica sem cópia */ } },
+  tira() { try { localStorage.removeItem('fv-copia'); } catch { /* nada a fazer */ } }
+};
+
 // ---------- Gravar ----------
 const ocupado = new Set();
 const falha = e => e.code === 'lento' ? 'Sem ligação. Mantém a app aberta: guardo assim que a rede voltar.' : 'Não ficou guardado. Verifica a ligação e tenta outra vez.';
@@ -70,7 +77,21 @@ async function gravaJa(fn, erro) {
 const poeLog = (id, d, erro) => gravaJa(() => F.setDoc(cam('logs', id), d), erro);
 const tiraLog = (id, erro) => gravaJa(() => F.deleteDoc(cam('logs', id)), erro);
 let tAviso;
-const avisa = (t, fica) => { $('aviso').textContent = t; $('aviso').hidden = !t; clearTimeout(tAviso); if (t && !fica) tAviso = setTimeout(() => $('aviso').hidden = true, 6000); };
+const avisa = (t, fica) => { if (t) $('aviso').textContent = t; $('aviso').hidden = !t; clearTimeout(tAviso); if (t && !fica) tAviso = setTimeout(() => $('aviso').hidden = true, 6000); };
+
+// ---------- Janelas ----------
+// Abrem e fecham a deslizar. O fecho verdadeiro só acontece no fim da animação
+const calma = matchMedia('(prefers-reduced-motion: reduce)');
+const janela = () => document.querySelector('dialog[open]:not(.sai)');
+const fechaJa = HTMLDialogElement.prototype.close, abreJa = HTMLDialogElement.prototype.showModal;
+const acaba = d => { clearTimeout(d.tSai); d.classList.remove('sai', 'feito'); const b = d.querySelector('.bt[data-era]'); if (b) { b.textContent = b.dataset.era; delete b.dataset.era; } fechaJa.call(d); };
+HTMLDialogElement.prototype.close = function () { if (!this.open || this.classList.contains('sai')) return; if (calma.matches) return acaba(this); this.classList.add('sai'); this.tSai = setTimeout(acaba, 340, this); };
+HTMLDialogElement.prototype.showModal = function () { if (this.classList.contains('sai')) acaba(this); if (!this.open) abreJa.call(this); };
+document.addEventListener('cancel', e => { if (e.target instanceof HTMLDialogElement) { e.preventDefault(); if (!e.target.classList.contains('feito')) e.target.close(); } }, true);
+// Depois de gravar: o botão confirma, espera um instante e só então a janela desce
+function guardado(id, b) { const d = $(id); if (calma.matches) return d.close(); d.classList.add('feito'); b.dataset.era = b.textContent; b.textContent = '✓ Guardado'; setTimeout(() => d.close(), 480); }
+const anima = (e, de, ms = 300) => { if (!calma.matches) e.animate?.([de, { opacity: 1, transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.32,.72,0,1)' }); };
+document.addEventListener('dblclick', e => e.preventDefault()); // Dois toques não ampliam a página
 
 // ---------- Cachecol ----------
 const capa = new Cachecol($('telaEntrada'), { medidas: (w, h) => w < 900 ? { x: w * 0.73, larg: w * 0.38, comp: h * 0.57 } : { x: w * 0.72, larg: Math.min(330, w * 0.22), comp: h * 0.92 } });
@@ -88,9 +109,9 @@ const galh = new Cachecol($('telaGalh'), {
     k.left = x + 'px'; k.top = y + comp + 8 + 'px';
     return { x, y, larg, comp };
   },
-  haste: (m, hy, ang) => {
+  haste: (m, ang) => {
     const H = $('haste'), l = m.larg / 2 + 7; if (H.k !== m.larg + '|' + m.y) { H.k = m.larg + '|' + m.y; const [corda, vara, a, b] = H.children; corda.setAttribute('d', `M${-l} 0L0 ${-m.y - 14}L${l} 0`); vara.setAttribute('d', `M${-l} 0H${l}`); a.setAttribute('cx', -l); b.setAttribute('cx', l); }
-    H.style.transform = `translate(${m.x}px,${m.y + hy}px) rotate(${ang}rad)`;
+    H.style.transform = `translate(${m.x}px,${m.y}px) rotate(${ang}rad)`;
   }
 });
 if (!galh.gl) document.body.classList.add('semtecido');
@@ -101,7 +122,7 @@ function mostraGalh(j) {
   const outro = info?.k !== k;
   info = { k, quando, adv: j ? j.adv : '', comp: j ? j.comp : '', est: j ? recinto(j) || '' : '' };
   if (galh.tex) galh.repinta(); else galh.poe('jogo');
-  if (caiu && outro) deixaCair(); // Mudou o jogo: cai um galhardete novo
+  if (caiu && outro) { galh.guarda(); clearTimeout(tCai); tCai = setTimeout(deixaCair, janela() ? 900 : 0); } // Mudou o jogo: cai um galhardete novo
 }
 // Espera pelos registos, para cair já com o ecrã completo; se demorarem, cai na mesma
 function deixaCair(ja) {
@@ -154,6 +175,7 @@ function desenhaHoje(js) {
       : ['mudar', l.local, { estadio: 'Vais ao estádio', casa: 'Vais ver no sofá', cafe: 'Vais ver no café', nao: 'Não vais ver este' }[l.local], l.local === 'nao' ? '' : q || 'Ainda sem companhia', 'Mudar', 0];
     $('hPainel').innerHTML = `<div class="ida"><span class="ic${r[5] ? ' vz' : ''}">${icone(r[1])}</span><p><b>${r[2]}</b>${esc(r[3])}</p><button class="bt ${r[5] ? 'ouro' : 'suave'}" data-a="${r[0]}">${r[4]}</button></div>${tiraPalpite()}${falt}`;
   }
+  const dito = $('hPainel').querySelector('.ida')?.textContent; if (dito && desenhaHoje.dito && dito !== desenhaHoje.dito) anima($('hPainel').querySelector('.ida'), { opacity: 0, transform: 'translateY(10px)' }, 420); desenhaHoje.dito = dito;
   const k = [$('hAdv').textContent, innerWidth, innerHeight].join();
   if (k !== ajuste && $('hAdv').clientWidth) { // O nome ocupa toda a largura que tiver, sem partir palavras
     ajuste = k; const a = $('hAdv'); a.style.fontSize = ''; let t = parseFloat(getComputedStyle(a).fontSize);
@@ -197,7 +219,7 @@ const vaiAoProximo = suave => { encostado = true; $('rolo').scrollTo({ top: alvo
 for (const ev of ['touchmove', 'wheel', 'keydown']) $('rolo').addEventListener(ev, () => encostado = false, { passive: true });
 $('rolo').addEventListener('scroll', () => { if (!encostado && Math.abs(longe()) < 8) encostado = true; }, { passive: true });
 new ResizeObserver(() => { const h = $('rolo').clientHeight; if (!h || h === altoRolo) return; altoRolo = h; if (encostado) vaiAoProximo(); setaProximo(); }).observe($('rolo'));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && user && vista === 'hoje' && !document.querySelector('dialog[open]')) vaiAoProximo(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && user && vista === 'hoje' && !janela()) vaiAoProximo(); });
 let assMapa = '';
 function desenhaMapa(js) {
   const w = $('mapa').clientWidth; if (!w) return;
@@ -257,14 +279,14 @@ const porFechar = () => jogos().filter(j => esp[j.id] && esp[j.id].oficial == nu
 const textoConta = c => aberto(c) ? 'Palpites abertos, fecham daqui a' : 'Palpites abrem daqui a';
 const contador = c => `<strong class="pconta">${hms((aberto(c) ? fecho(c) : quando(c)) - new Date())}</strong>`;
 function tiraPalpite() {
-  if (!perfil) return ''; const c = proxCasa();
-  if (perfil.grupo && espErro) return linhaP('grupo', 'grupo', 'Palpites por ativar', 'Ver');
-  if (!c || (perfil.grupo && !grupo)) return '';
+  const c = proxCasa(), falta = !perfil || (perfil.grupo && !grupo); // Enquanto o grupo não chega, já se mostra o contador
+  if (perfil?.grupo && espErro) return linhaP('grupo', 'grupo', 'Palpites por ativar', 'Ver');
+  if (!c) return '';
   if (!aberto(c)) return linhaP('grupo', 'grupo', 'Palpites abrem em', contador(c));
-  if (!perfil.grupo) return linhaP('grupo', 'grupo', 'Palpites fecham em', contador(c));
+  if (falta || !perfil.grupo) return linhaP('grupo', 'grupo', 'Palpites fecham em', contador(c));
   const m = meus[c.id]; return linhaP('palpite', 'grupo', m == null ? 'Dá o teu palpite<small>Quantos no estádio? Fecha em</small>' : `O teu palpite: ${mil(m)}<small>Podes mudar, fecha em</small>`, contador(c), m == null ? 'urge' : '');
 }
-const redesenha = () => { if (user && !document.querySelector('dialog[open]')) desenha(); };
+const redesenha = () => { if (user && !janela()) desenha(); };
 function ligaEsp() {
   const cod = perfil.grupo, uid = user.uid; paraEsp?.(); esp = {}; meus = {}; espErro = '';
   paraEsp = F.onSnapshot(F.collection(fs, 'grupos', cod, 'espectadores'), s => {
@@ -302,7 +324,7 @@ $('fPalpite').onsubmit = async e => {
       await F.setDoc(F.doc(fs, 'grupos', perfil.grupo, 'espectadores', j.id, 'palpites', uid), { nome: perfil.nome, n });
       if (!esp[j.id]?.ja?.includes(uid)) await F.updateDoc(refEsp(j.id), { ja: F.arrayUnion(uid) });
     }, erro);
-    if (ok) { meus[j.id] = n; $('dPalpite').close(); desenha(); avisa('Palpite guardado. O ponto sai depois do jogo.'); } return;
+    if (ok) { meus[j.id] = n; guardado('dPalpite', $('pOk')); desenha(); avisa('Palpite guardado. O ponto sai depois do jogo.'); } return;
   }
   if (await grava(() => fechaJogo(j.id, n), erro)) { $('dPalpite').close(); desenha(); anuncia(); }
 };
@@ -326,11 +348,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) proc
 // Anuncia o ponto uma única vez a cada pessoa do grupo, em qualquer aparelho
 const anunciados = new Set();
 async function anuncia() {
-  if (!user || !grupo || document.querySelector('dialog[open]')) return;
+  if (!user || !grupo || janela()) return;
   const limite = Date.now() - 14 * 86400000, j = jogos().filter(x => vencedores(esp[x.id]).length && +quando(x) > limite && !anunciados.has(x.id)).pop(); if (!j) return;
   anunciados.add(j.id); const uid = user.uid, ref = F.doc(fs, 'utilizadores', uid, 'avisos', j.id);
   try { if ((await F.getDoc(ref)).exists()) return; } catch (e) { console.error(e); anunciados.delete(j.id); return; }
-  if (user?.uid !== uid || document.querySelector('dialog[open]')) { anunciados.delete(j.id); return; }
+  if (user?.uid !== uid || janela()) { anunciados.delete(j.id); return; }
   const d = esp[j.id], g = vencedores(d), eu = g.includes(uid), outros = g.filter(u => u !== uid).map(u => nomeDe(u, d.votos[u].nome));
   $('qJogo').textContent = `Sporting x ${j.adv}, ${dia(j)}`;
   $('qTit').textContent = eu && !outros.length ? 'O ponto é teu!' : eu ? `Ponto para ti e ${outros.join(' e ')}!` : `Ponto para ${outros.join(' e ')}!`;
@@ -456,7 +478,7 @@ async function partilha(b) {
 
 // ---------- Grupo ----------
 let convite = '', aba = 'palpites';
-const erroG = t => { $('gErro').textContent = $('ogErro').textContent = t; if (t && !document.querySelector('dialog[open]')) avisa(t); };
+const erroG = t => { $('gErro').textContent = $('ogErro').textContent = t; if (t && !janela()) avisa(t); };
 document.querySelectorAll('[data-fecha]').forEach(b => b.onclick = () => b.closest('dialog').close());
 function abreEntraG(novo) { erroG(''); $('egTit').textContent = novo ? 'Criar um grupo' : 'Entrar num grupo'; $('fCria').hidden = !novo; $('fJunta').hidden = novo; $('gCod').value = convite; $('dEntraG').showModal(); }
 function abreOpG() { erroG(''); $('ogTit').textContent = grupo?.nome || 'O teu grupo'; $('gCodigo').textContent = perfil.grupo; $('gSai').textContent = 'Sair do grupo'; $('gSai').dataset.c = ''; $('dOpG').showModal(); }
@@ -528,7 +550,7 @@ async function saiGrupo() {
 function desenha() {
   if (!user) return; const js = jogos();
   $('bConta').textContent = (perfil?.nome || user.email || '?')[0].toUpperCase();
-  desenhaHoje(js); desenhaEpoca(js); desenhaSorte(js); desenhaGrupo(); sincroniza(js);
+  desenhaHoje(js); desenhaEpoca(js); desenhaSorte(js); desenhaGrupo(); sincroniza(js); if (pronto) copia.poe(user.uid);
 }
 
 // ---------- Registo passo a passo ----------
@@ -542,7 +564,7 @@ function passos() {
 const TIT = { onde: 'Onde viste?', resultado: 'Como ficou?', nota: 'Que nota lhe dás?', mvp: 'Quem foi o melhor?', quem: 'Com quem?' };
 function abreFluxo(id, passo = 'onde') {
   const j = jogos().find(x => x.id === id); if (!j || !pronto) return;
-  fx = { j, d: { quem: [], com: '', mvp: '', nota: null, ...structuredClone(j.log || {}), ...rascunhos.get(id) }, p: passo }; $('dFluxo').showModal(); passo_();
+  fx = { j, d: { quem: [], com: '', mvp: '', nota: null, ...structuredClone(j.log || {}), ...rascunhos.get(id) }, p: passo }; passo_.i = null; $('dFluxo').showModal(); passo_();
 }
 function abre(id) { const j = jogos().find(x => x.id === id); if (!j || !pronto) return; j.log?.local && j.gf != null ? abreBilhete(j) : j.gf == null && !comecou(j) ? abreIda(j) : abreFluxo(id); }
 const nomes = () => [...new Set(Object.values(logs).flatMap(l => l.quem || []))];
@@ -553,6 +575,7 @@ function passo_(foco = true) {
   $('fVolta').style.visibility = i ? '' : 'hidden'; $('fErro').textContent = '';
   $('fJogoTxt').textContent = `${j.adv}, ${dia(j)}${j.oficial ? ', ' + marcador(j) : ''}`;
   $('fTit').textContent = p === 'onde' && fut ? 'Onde vais ver?' : TIT[p];
+  const antes = passo_.i; passo_.i = i; if (antes != null && antes !== i) requestAnimationFrame(() => { const de = { opacity: 0, transform: `translateX(${i > antes ? 36 : -36}px)` }; anima(c, de); anima($('fTit'), de); });
   const ult = i === ps.length - 1; $('fSeg').textContent = ult ? 'Guardar' : 'Continuar'; $('fJa').hidden = ult || !d.local; $('fSeg').disabled = p === 'onde' && !d.local;
   if (p === 'onde') c.innerHTML = `<div class="locais">${botoesLocal(d.local, fut ? 'Não vou' : 'Não vi')}</div>`;
   if (p === 'resultado') {
@@ -601,8 +624,8 @@ async function guardaFluxo() {
   if (!j.oficial && fim && Number.isInteger(d.gf) && Number.isInteger(d.ga)) { limpo.gf = d.gf; limpo.ga = d.ga; }
   $('fSeg').disabled = $('fJa').disabled = true;
   const ok = await poeLog(j.id, limpo, t => $('fErro').textContent = t); $('fSeg').disabled = $('fJa').disabled = false;
-  if (!ok) return; const era = efeito(d.local, j.id); logs = { ...logs, [j.id]: limpo }; const novo = !j.log?.local || j.gf == null; fx = null; rascunhos.delete(j.id); $('dFluxo').close(); desenha();
-  if (fim && vista === 'hoje') setTimeout(() => celebra(j.id), 250);
+  if (!ok) return; const era = efeito(d.local, j.id); logs = { ...logs, [j.id]: limpo }; const novo = !j.log?.local || j.gf == null; fx = null; rascunhos.delete(j.id); guardado('dFluxo', $('fJa').matches(':focus') && !$('fJa').hidden ? $('fJa') : $('fSeg')); desenha();
+  if (fim && vista === 'hoje') setTimeout(() => celebra(j.id), 850);
   if (ok === 'ok') avisa(fim && novo ? impacto(jogos().find(x => x.id === j.id), era) : 'Guardado.');
 }
 $('fFluxo').onsubmit = e => { e.preventDefault(); const ps = passos(), i = ps.indexOf(fx.p); if (i < ps.length - 1) { fx.p = ps[i + 1]; passo_(); } else guardaFluxo(); };
@@ -628,7 +651,7 @@ $('iJunta').onclick = juntaNome; $('iNovo').onkeydown = e => { if (e.key === 'En
 $('fIda').onsubmit = async e => {
   e.preventDefault(); juntaNome(); const { j, local, quem } = ida; if (!local) return $('iErro').textContent = 'Escolhe onde vais ver.';
   const d = { ...j.log, local, quem: local === 'nao' ? [] : quem }; $('iOk').disabled = true; const ok = await poeLog(j.id, d, t => $('iErro').textContent = t); $('iOk').disabled = false;
-  if (ok) { logs = { ...logs, [j.id]: d }; $('dIda').close(); desenha(); }
+  if (ok) { logs = { ...logs, [j.id]: d }; guardado('dIda', $('iOk')); desenha(); }
 };
 
 // ---------- Jogos antigos ----------
@@ -657,7 +680,7 @@ function abreBilhete(j) {
 
   $('bErro').textContent = ''; $('bApaga').textContent = 'Apagar'; $('dBilhete').showModal();
 }
-$('bFecha').onclick = () => $('dBilhete').close(); $('bEdita').onclick = () => { $('dBilhete').close(); abreFluxo(bj.id); };
+$('bFecha').onclick = () => $('dBilhete').close(); $('bEdita').onclick = () => { abreFluxo(bj.id); $('dBilhete').close(); };
 $('bApaga').onclick = async () => { const b = $('bApaga'); if (b.textContent !== 'Confirmar') { b.textContent = 'Confirmar'; return; } if (await tiraLog(bj.id, t => $('bErro').textContent = t)) { const c = { ...logs }; delete c[bj.id]; logs = c; $('dBilhete').close(); desenha(); } };
 
 // ---------- Jogo novo ----------
@@ -680,10 +703,10 @@ $('cSai').onclick=async()=>{
   const ok=await Promise.race([F.waitForPendingWrites(fs).then(()=>1),new Promise(r=>setTimeout(r,4000))]);
   if(!ok)return erroC('Tens registos por enviar. Liga-te à internet antes de terminares a sessão.');
   limpa();await A.signOut(auth);await limpaAparelho()};
-async function limpaAparelho(){try{await F.terminate(fs);await F.clearIndexedDbPersistence(fs)}catch(e){console.error(e)}location.reload()}
+async function limpaAparelho(){copia.tira();try{await F.terminate(fs);await F.clearIndexedDbPersistence(fs)}catch(e){console.error(e)}location.reload()}
 const erroC=t=>$('cErro').textContent=t;
 $('fConta').onsubmit=async e=>{e.preventDefault();const nome=$('cNome').value.trim();if(!nome)return erroC('Escreve uma alcunha.');
-  const p={...perfil,nome};if(await grava(()=>gravaPerfil(p),erroC)){perfil=p;$('dConta').close();desenha()}};
+  const p={...perfil,nome};if(await grava(()=>gravaPerfil(p),erroC)){perfil=p;guardado('dConta',e.submitter||$('fConta').querySelector('.ouro'));desenha()}};
 $('cApaga').onclick=async()=>{erroC('');const b=$('cApaga');b.disabled=true;
   try{await A.reauthenticateWithCredential(user,A.EmailAuthProvider.credential(user.email,$('cPass').value));
     for(const f of paraDados)f();paraDados=[];paraGrupo?.();paraGrupo=null;pronto=false;paraEsp?.();paraEsp=null;
@@ -717,14 +740,16 @@ function limpa() {
 async function entra(u) {
   limpa(); user = u; $('eCarrega').hidden = true; $('eInicio').hidden = !!u; $('fEntrada').hidden = true; $('entrada').hidden = !!u; $('app').hidden = !u; prende(); capa.mostra(!u); if (!u) { caiu = false; clearTimeout(tCai); galh.guarda(); galh.mostra(false); }
   if (!u) { return; }
+  const c = copia.le(u.uid); if (c) { logs = c.logs || {}; extra = c.extra || []; }
   mudaVista('hoje'); desenha(); vaiAoProximo();
   const uid = u.uid, t = setTimeout(() => { if (Object.keys(logs).length) { pronto = true; desenha(); avisa('Rede fraca. Estás a ver os registos guardados no telemóvel.'); } else avisa('Os registos estão a demorar a carregar. Verifica a ligação à internet.', true); }, 7000);
   const erro = e => { console.error(e); clearTimeout(t); avisa('Não consegui ler os teus registos. Recarrega a página.', true); };
   const ok = {}, chega = (k, s) => { if (!s.metadata.fromCache || (!navigator.onLine && !s.empty)) ok[k] = 1; if (k === 'a' && ok.a && !navigator.onLine) ok.b = 1; if (ok.a && ok.b) { clearTimeout(t); if (!pronto) avisa(''); pronto = true; } if (!$('dMonte').open) desenha(); };
   const ouve = (c, k, f) => paraDados.push(F.onSnapshot(F.collection(fs, 'utilizadores', uid, c), { includeMetadataChanges: true }, s => { f(s); chega(k, s); }, erro));
   paraDados.push(() => clearTimeout(t));
-  ouve('logs', 'a', s => logs = Object.fromEntries(s.docs.map(d => [d.id, d.data()])));
-  ouve('jogos', 'b', s => extra = s.docs.map(d => ({ ...d.data(), id: d.id, gf: null, ga: null })).filter(j => /^\d{4}-\d\d-\d\d$/.test(j.data)));
+  const vazio = s => s.metadata.fromCache && s.empty && !pronto; // Ainda não é a resposta verdadeira
+  ouve('logs', 'a', s => vazio(s) || (logs = Object.fromEntries(s.docs.map(d => [d.id, d.data()]))));
+  ouve('jogos', 'b', s => vazio(s) || (extra = s.docs.map(d => ({ ...d.data(), id: d.id, gf: null, ga: null })).filter(j => /^\d{4}-\d\d-\d\d$/.test(j.data))));
   try {
     const s = await F.getDoc(F.doc(fs, 'utilizadores', uid)); if (user?.uid !== uid) return;
     if (s.exists()) perfil = s.data(); else { perfil = { nome: nomeNovo || u.email.split('@')[0].slice(0, 24), grupo: null }; await gravaPerfil(perfil); }
@@ -735,7 +760,7 @@ async function entra(u) {
 }
 setInterval(relogio, 1000);
 let antes = ''; // Redesenha quando o jogo começa ou muda o dia
-setInterval(() => { const c = proxCasa(), k = hojeStr() + (proximo && comecou(proximo)) + (c ? c.id + aberto(c) : ''); if (k !== antes) { if (user && !document.querySelector('dialog[open]')) { antes = k; desenha(); } } }, 5000);
+setInterval(() => { const c = proxCasa(), k = hojeStr() + (proximo && comecou(proximo)) + (c ? c.id + aberto(c) : ''); if (k !== antes) { if (user && !janela()) { antes = k; desenha(); } } }, 5000);
 addEventListener('resize', () => user && desenhaHoje(jogos())); document.fonts?.ready.then(() => { ajuste = ''; if (user) desenhaHoje(jogos()); });
 prende(); $('entrada').hidden || capa.mostra(true);
 (async()=>{

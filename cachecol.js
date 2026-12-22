@@ -71,18 +71,18 @@ export function textura(modelo, razao) {
 }
 
 const VS = `attribute vec3 p;attribute vec2 uv;attribute vec3 n;uniform vec2 tela;uniform vec2 desl;varying vec2 t;varying vec3 nn;
-void main(){t=uv;nn=n;float s=1.+p.z/1100.;vec2 q=(p.xy-tela*.5)*s+tela*.5+desl;gl_Position=vec4(q.x/tela.x*2.-1.,1.-q.y/tela.y*2.,0.,1.);}`;
+void main(){t=uv;nn=n;float s=1.+p.z/1100.;vec2 q=(p.xy-tela*.5)*s+tela*.5+desl;gl_Position=vec4(q.x/tela.x*2.-1.,1.-q.y/tela.y*2.,-p.z/900.,1.);}`;
 const FS = `precision mediump float;varying vec2 t;varying vec3 nn;uniform sampler2D m;uniform float sombra;uniform vec3 banda;
 void main(){vec4 c=texture2D(m,t);if(c.a<.05)discard;if(sombra>0.){gl_FragColor=vec4(0.,0.,0.,sombra*c.a);return;}
-vec3 n=normalize(nn);float l=dot(n,normalize(vec3(-.55,-.25,.8)));float luz=.42+.78*max(l,0.);
+vec3 n=normalize(nn);float av=1.;if(n.z<0.){n=-n;av=.74;}float l=dot(n,normalize(vec3(-.55,-.25,.8)));float luz=.42+.78*max(l,0.);
 float b=smoothstep(banda.x-.002,banda.x+.002,t.y)*(1.-smoothstep(banda.y-.002,banda.y+.002,t.y))*banda.z;
-vec3 k=c.rgb*luz*(1.+b*.55)+b*vec3(.10,.09,.02)*c.a;gl_FragColor=vec4(k,c.a);}`;
+vec3 k=c.rgb*luz*av*(1.+b*.55)+b*vec3(.10,.09,.02)*c.a;gl_FragColor=vec4(k,c.a);}`;
 
 const NX = 9, NY = 46, PASSO = 1 / 120;
 
 export class Cachecol {
   constructor(tela, { medidas, pinta = textura, area = tela, haste = null }) {
-    Object.assign(this, { tela, medidas, pinta, area, haste, hy: 0, hv: 0, ang: 0, av: 0, quadro: 0, calmo: 0, banda: [0, 0, 0], alvo: 0, ativo: false, resto: 0, t: 0 });
+    Object.assign(this, { tela, medidas, pinta, area, haste, rolo: null, ang: 0, av: 0, quadro: 0, calmo: 0, banda: [0, 0, 0], alvo: 0, ativo: false, resto: 0, t: 0 });
     this.parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.gl = tela.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
     if (this.gl) this.prepara();
@@ -117,8 +117,9 @@ export class Cachecol {
     for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
     this.desenha();
   }
-  // Enquanto espera pela queda não se vê nada
-  guarda() { this.espera = true; this.hy = 0; if (this.gl && this.P) { this.gl.clearColor(0, 0, 0, 0); this.gl.clear(this.gl.COLOR_BUFFER_BIT); } if (this.m) this.haste?.(this.m, -9999, 0); this.ciclo(); }
+  // Antes de cair, o pano está enrolado na haste
+  guarda() { this.rolo = { l: 15, v: 0, t: 0, preso: true }; this.ang = this.av = 0; if (this.m) { this.enrola(); this.desenha(); } this.ciclo(); }
+
   mede() {
     const w = this.tela.clientWidth, h = this.tela.clientHeight;
     if (!w || !h) return;
@@ -131,34 +132,50 @@ export class Cachecol {
       this.dx = m.larg / (NX - 1); this.dy = m.comp / (NY - 1);
       for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
         const i = (y * NX + x) * 3;
-        this.P[i] = m.x + (x - (NX - 1) / 2) * this.dx * 0.95; this.P[i + 1] = (m.y ?? -14) + this.hy + y * this.dy; this.P[i + 2] = Math.sin(x * 1.5) * (this.haste ? (y ? 5 : 0) : 9);
+        this.P[i] = m.x + (x - (NX - 1) / 2) * this.dx * 0.95; this.P[i + 1] = (m.y ?? -14) + y * this.dy; this.P[i + 2] = Math.sin(x * 1.5) * (this.haste ? (y ? 5 : 0) : 9);
       }
       this.Q.set(this.P);
-      if (!this.hy) for (let k = 0; k < 150; k++) this.passo();
+      if (this.rolo) this.enrola(); else for (let k = 0; k < 150; k++) this.passo();
     }
     if (this.k && Math.abs(this.raz - this.m.comp / this.m.larg) > 0.02) this.poe(this.k, true);
-    if (this.porCair) return this.cai();
     if (this.gl) this.desenha(); else this.plano();
     this.ciclo();
   }
-  // Cai de cima, presa à haste, e fica a baloiçar
+  // O pano solta-se da haste, desenrola-se com a gravidade e fica a baloiçar
   cai() {
-    this.espera = false; if (!this.m) return this.porCair = true;
-    this.porCair = false; if (this.parado) { this.med = ''; return this.mede(); }
-    this.hy = -(this.m.y + this.m.comp + 80); this.hv = 0; this.ang = 0.1; this.av = 0; this.calmo = 0; this.med = ''; this.mede();
+    if (this.parado) this.rolo = null; else this.rolo = { l: 15, v: 0, t: 0 };
+    this.ang = this.av = 0; this.calmo = 0; this.med = ''; this.mede();
   }
-  // A haste é uma mola: desce, passa um pouco do sítio e inclina-se com o peso do tecido
+  // Põe cada fila no sítio: as já soltas pendem da haste, as outras estão no rolo
+  enrola() {
+    const { P, Q, m, dx, dy, rolo } = this, L = rolo.l, total = m.comp;
+    for (let y = 0; y < NY; y++) {
+      const s = y * dy, solto = Math.min(1, L / 60), onda = Math.min(1, s / 80) * solto;
+      let Y = s, Z = 0;
+      if (s > L) { // Espiral: quanto mais pano por soltar, mais grosso é o rolo
+        const fora = Math.sqrt(36 + (total - L) * 0.42); let r = fora, a = 0, resto = s - L; while (resto > 0) { const c = Math.min(resto, 2); a += c / r; r = Math.max(5, r - 0.05 * c); resto -= c; }
+        Y = L + r * Math.sin(a); Z = fora - r * Math.cos(a);
+      }
+      for (let x = 0; x < NX; x++) { const i = (y * NX + x) * 3; Q[i] = P[i]; Q[i + 1] = P[i + 1]; Q[i + 2] = P[i + 2]; P[i] = m.x + (x - (NX - 1) / 2) * dx * (0.98 - 0.03 * onda); P[i + 1] = m.y + Y; P[i + 2] = Z + Math.sin(x * 1.5 + s * 0.01) * 5 * onda; }
+    }
+  }
+  desenrola() {
+    const r = this.rolo; if (r.preso) return; r.t += PASSO; if (r.t < 0.35) return; // Um instante preso, para se perceber
+    r.v += 1500 * PASSO; r.l += r.v * PASSO;
+    if (r.l < this.m.comp) return this.enrola();
+    r.l = this.m.comp; this.enrola(); this.rolo = null; // Chegou ao fim: o puxão passa para a física do tecido
+    const { P, Q } = this; for (let i = NX; i < NX * NY; i++) { const k = i * 3, f = (i / NX | 0) / NY; Q[k] = P[k] - 0.5 * f; Q[k + 1] = P[k + 1] + 1.4 * f; Q[k + 2] = P[k + 2] - 2.6 * f * f; }
+  }
+  // A haste está sempre no sítio; só se inclina um pouco com o peso do tecido
   segura() {
     const { m, P, dx } = this, d = PASSO; let cx = 0; for (let x = 0; x < NX; x++) cx += P[((NY - 1) * NX + x) * 3] / NX;
     const alvo = Math.max(-0.12, Math.min(0.12, -(cx - m.x) / m.comp * 0.35));
-    this.hv += (-this.hy * 62 - this.hv * 9) * d; const passou = this.hv * d; this.hy += passou; this.av += ((alvo - this.ang) * 45 - this.av * 5) * d; this.ang += this.av * d;
-    if (Math.abs(this.hy) < 0.05 && Math.abs(this.hv) < 0.5) this.hy = this.hv = 0;
-    // O tecido vem com a haste; só fica um bocadinho para trás
-    if (passou) for (let i = NX; i < NX * NY; i++) { const v = passou * (1 - 0.05 * (i / NX | 0) / NY); P[i * 3 + 1] += v; this.Q[i * 3 + 1] += v; }
+    this.av += ((alvo - this.ang) * 45 - this.av * 5) * d; this.ang += this.av * d;
     const c = Math.cos(this.ang), s = Math.sin(this.ang);
-    for (let x = 0; x < NX; x++) { const u = (x - (NX - 1) / 2) * dx * 0.98; P[x * 3] = m.x + u * c; P[x * 3 + 1] = m.y + this.hy + u * s; P[x * 3 + 2] = 0; }
+    for (let x = 0; x < NX; x++) { const u = (x - (NX - 1) / 2) * dx * 0.98; P[x * 3] = m.x + u * c; P[x * 3 + 1] = m.y + u * s; P[x * 3 + 2] = 0; }
   }
   passo() {
+    if (this.rolo) return this.desenrola();
     if (this.haste) this.segura();
     const { P, Q, dx, dy } = this, t = this.t += PASSO, g2 = 1500 * PASSO * PASSO;
     for (let i = NX; i < NX * NY; i++) {
@@ -189,8 +206,8 @@ export class Cachecol {
     }
   }
   desenha() {
-    if (!this.tex || !this.P || this.espera) return;
-    if (this.haste) this.haste(this.m, this.hy, this.ang);
+    if (this.haste && this.m) this.haste(this.m, this.ang);
+    if (!this.tex || !this.P) return;
     const { gl: g, P, dados: D } = this;
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
       const i = y * NX + x, k = i * 8, a = P.subarray(i * 3, i * 3 + 3);
@@ -199,11 +216,11 @@ export class Cachecol {
       D[k] = a[0]; D[k + 1] = a[1]; D[k + 2] = a[2]; D[k + 3] = x / (NX - 1); D[k + 4] = y / (NY - 1);
       D[k + 5] = uy * vz - uz * vy; D[k + 6] = uz * vx - ux * vz; D[k + 7] = ux * vy - uy * vx;
     }
-    g.viewport(0, 0, this.tela.width, this.tela.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
+    g.viewport(0, 0, this.tela.width, this.tela.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.disable(g.DEPTH_TEST);
     g.bindBuffer(g.ARRAY_BUFFER, this.vb); g.bufferData(g.ARRAY_BUFFER, D, g.DYNAMIC_DRAW);
     g.uniform2f(this.u.tela, this.W, this.H); g.uniform3f(this.u.banda, ...this.banda);
-    for (const [x, y, s] of [[26, 16, 0.1], [20, 12, 0.1], [14, 8, 0.12]]) { g.uniform2f(this.u.desl, x, y); g.uniform1f(this.u.sombra, s); g.drawElements(g.TRIANGLES, this.n, g.UNSIGNED_SHORT, 0); }
-    g.uniform2f(this.u.desl, 0, 0); g.uniform1f(this.u.sombra, 0); g.drawElements(g.TRIANGLES, this.n, g.UNSIGNED_SHORT, 0);
+    for (const [x, y, s] of [[26, 16, 0.1], [20, 12, 0.1], [14, 8, 0.12]]) { g.uniform2f(this.u.desl, x, y); g.uniform1f(this.u.sombra, s * (this.rolo ? Math.min(1, this.rolo.l / this.m.comp) : 1)); g.drawElements(g.TRIANGLES, this.n, g.UNSIGNED_SHORT, 0); }
+    g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.uniform2f(this.u.desl, 0, 0); g.uniform1f(this.u.sombra, 0); g.drawElements(g.TRIANGLES, this.n, g.UNSIGNED_SHORT, 0);
   }
   // Volta a pintar o tecido (o contador muda a cada segundo) sem mexer na física
   repinta() {
@@ -215,7 +232,7 @@ export class Cachecol {
   plano() { if (!this.tex) return; const g = this.tela.getContext('2d'); if (!g) return; const d = this.tela.width / this.W; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, this.W, this.H); g.drawImage(this.tex.tela, this.m.x - this.m.larg / 2, 0, this.m.larg, this.m.comp); }
   mostra(sim) { this.ativo = sim; if (sim) this.mede(); this.ciclo(); }
   ciclo() {
-    const corre = this.ativo && !this.espera && !document.hidden && this.gl && this.P;
+    const corre = this.ativo && !this.rolo?.preso && !document.hidden && this.gl && this.P;
     if (!corre) { cancelAnimationFrame(this.r); this.r = 0; return; }
     if (this.r) return;
     let antes = performance.now();
@@ -224,15 +241,15 @@ export class Cachecol {
       if (!this.parado || this.mao) while (d >= PASSO) { this.passo(); d -= PASSO; }
       this.resto = this.parado ? 0 : d; this.banda[2] += (this.alvo - this.banda[2]) * 0.16;
       // Em repouso, metade dos quadros chega e poupa bateria
-      this.calmo = this.mao || this.hy ? 0 : this.calmo + 1; if (!this.haste || this.calmo < 400 || this.quadro++ % 2) this.desenha();
+      this.calmo = this.mao || this.rolo ? 0 : this.calmo + 1; if (!this.haste || this.calmo < 400 || this.quadro++ % 2) this.desenha();
       this.r = requestAnimationFrame(f);
     };
     this.r = requestAnimationFrame(f);
   }
 
-  empurra(f) { if (!this.P || this.parado) return; for (let i = NX; i < NX * NY; i++) this.Q[i * 3] += f * ((i / NX | 0) / NY) * 0.5; }
+  empurra(f) { if (!this.P || this.parado || this.rolo) return; for (let i = NX; i < NX * NY; i++) this.Q[i * 3] += f * ((i / NX | 0) / NY) * 0.5; }
   perto(e) {
-    if (!this.P || !this.tex) return null;
+    if (!this.P || !this.tex || this.rolo) return null;
     const r = this.tela.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let m = 1e9, i = 0;
     for (let k = 0; k < NX * NY; k++) { const s = 1 + this.P[k * 3 + 2] / 1100, d = Math.hypot((this.P[k * 3] - this.W / 2) * s + this.W / 2 - x, (this.P[k * 3 + 1] - this.H / 2) * s + this.H / 2 - y); if (d < m) { m = d; i = k; } }
     if (m > Math.max(36, this.dx, this.dy)) return null; // Folga para o dedo

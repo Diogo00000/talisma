@@ -127,7 +127,11 @@ main{padding-bottom:var(--nav)}
 /* Janelas */
 dialog{border:0;padding:0;color:var(--la);background:var(--fundo);max-width:none;max-height:none}
 dialog::backdrop{background:#001a11d9}
-dialog[open]{animation:sobe .32s cubic-bezier(.2,.9,.3,1)}@keyframes sobe{from{transform:translateY(40px);opacity:0}}
+dialog[open]{animation:sobe .46s cubic-bezier(.32,.72,0,1)}dialog[open]::backdrop{animation:surge .36s ease-out}
+dialog.sai{animation:desce .36s cubic-bezier(.4,0,.7,.2) forwards;pointer-events:none}dialog.sai::backdrop{animation:some .36s ease-in forwards}
+@keyframes sobe{from{transform:translateY(min(100%,100dvh))}}@keyframes desce{to{transform:translateY(min(100%,100dvh))}}@keyframes surge{from{opacity:0}}@keyframes some{to{opacity:0}}
+#dBilhete[open],#dPonto[open]{animation-name:cresce}#dBilhete.sai,#dPonto.sai{animation-name:encolhe}@keyframes cresce{from{transform:translateY(24px) scale(.94);opacity:0}}@keyframes encolhe{to{transform:translateY(24px) scale(.94);opacity:0}}
+dialog.feito{pointer-events:none}dialog.feito [data-era]{background:#36d68a!important;color:var(--tinta)!important;border-color:#36d68a!important;opacity:1!important}.bt{transition:background-color .25s,color .25s,border-color .25s,opacity .2s}
 #dFluxo,#dMonte{width:100%;height:100dvh;background:linear-gradient(#007a50,#00543a)}
 #dFluxo form,#dMonte>div{min-height:100%;max-width:620px;margin:auto;padding:calc(12px + var(--cima)) 20px calc(16px + var(--baixo));display:flex;flex-direction:column}
 dialog header{display:flex;align-items:center;gap:12px;margin:0 -8px 20px}.ic{width:46px;height:46px;display:grid;place-items:center;border-radius:50%}
@@ -176,7 +180,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
   .capa{padding:6vh 6vw;max-width:680px}.capa h1{font-size:250px}#fEntrada{margin:0;border-radius:26px;padding:28px;max-width:460px}#eInicio{grid-template-columns:auto auto;justify-content:start}
   .folha{margin:auto;border-radius:26px}
 }
-::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.34s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-old(root),::view-transition-new(root){animation:none!important;transition:none!important}}
 
 #mResto{margin-top:8px;color:#cfe9dc;align-self:center}
@@ -222,3 +226,8 @@ body:not(.semtecido) :is(#hQuando,#hVerbo,#hAdv,#hOnde){opacity:0}body:not(.semt
 body:not(.semtecido) #hConta{position:absolute;margin:0;transform:translateX(-50%);white-space:nowrap;text-align:center}
 .baixo #hConta{font-size:34px}.baixo #hConta span{display:none}.semtecido #telaGalh,.semtecido #haste,.semtecido #puxa{display:none}
 @media(min-width:900px){#puxa{width:46%}}
+
+/* Avisos e resumos aparecem e desaparecem com calma; dois toques seguidos não fazem zoom */
+#aviso,#balao{transition:opacity .28s ease,transform .28s cubic-bezier(.32,.72,0,1),display .28s allow-discrete}#aviso[hidden]{opacity:0;transform:translateY(-16px)}#balao[hidden]{opacity:0;transform:scale(.94);pointer-events:none}@starting-style{#aviso:not([hidden]){opacity:0;transform:translateY(-16px)}}
+.local,.chips button,.seg button{transition:background-color .2s,color .2s,transform .2s}
+html,body,body *{touch-action:manipulation}#rolo,#rolo *{touch-action:pan-y}#puxa,#entrada canvas{touch-action:none}

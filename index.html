@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=7">
+<link rel="stylesheet" href="estilo.css?v=8">
 <script src="config.js"></script>
 </head>
 <body>
@@ -79,7 +79,6 @@
       </div>
       <div class="coluna">
         <div id="rolo" tabindex="0" role="region" aria-label="Caminho da época. Desliza para cima para veres os jogos anteriores e para baixo para os que aí vêm."><div id="mapa"><canvas id="caminho" aria-hidden="true"></canvas><ol id="paragens"></ol></div></div>
-        <div id="guia" aria-hidden="true"><b>D</b><b>E</b><b>V</b></div>
         <button id="hBaixo" aria-label="Voltar ao próximo jogo" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6v20M7 17l9 9 9-9"/></svg></button>
       </div>
       <div id="hPainel" inert></div>
@@ -121,6 +120,13 @@
   <footer><button type="button" class="bt vazio" id="pFecha">Fechar</button><button class="bt ouro" id="pOk">Guardar</button></footer>
 </form></dialog>
 
+<dialog id="dPonto" aria-labelledby="qTit"><div class="ponto">
+  <p id="qJogo"></p><h2 id="qTit" tabindex="-1" autofocus></h2><p id="qMais"></p>
+  <div class="ofi"><span class="n" id="qNum"></span><p>espectadores</p></div>
+  <div id="qLista"></div>
+  <button class="bt" id="qVer">Ver classificação</button><button class="lig" id="qFecha">Fechar</button>
+</div></dialog>
+
 <dialog id="dPontos" class="folha" aria-labelledby="ptTit"><form id="fPontos" novalidate>
   <h2 id="ptTit" tabindex="-1" autofocus>Pontos de partida</h2><p>Os pontos que cada um já tinha antes de usarem a app. Somam-se aos que ganharem aqui.</p>
   <div id="ptLista"></div><p class="erro" id="ptErro" role="alert"></p>
@@ -141,12 +147,11 @@
   <h2 id="cTit" tabindex="-1" autofocus>A tua conta</h2><p id="cMail"></p>
   <label for="cNome">Alcunha<input id="cNome" maxlength="24" autocomplete="nickname"></label>
   <details><summary>Apagar conta e registos</summary><label for="cPass">Confirma com a tua palavra-passe<input id="cPass" type="password" autocomplete="current-password"></label><button type="button" class="bt perigo" id="cApaga">Apagar tudo para sempre</button></details>
-  <fieldset><legend>Estilo do caminho</legend><div class="seg dois" id="cEstilo"></div></fieldset>
   <p class="erro" id="cErro" role="alert"></p>
   <button type="button" class="lig" id="cSai">Terminar sessão</button>
   <footer><button type="button" class="bt vazio" id="cFecha">Fechar</button><button class="bt ouro">Guardar</button></footer>
 </form></dialog>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

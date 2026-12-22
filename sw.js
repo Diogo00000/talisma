@@ -1,11 +1,11 @@
 // Deixa abrir a app sem rede: tenta a rede primeiro e usa a cópia guardada se falhar ou demorar
-const CAIXA = 'talisma-7';
-const FICHEIROS = ['./', 'estilo.css?v=7', 'app.js?v=7', 'cachecol.js?v=7', 'caminho.js?v=7', 'config.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
+const CAIXA = 'talisma-8';
+const FICHEIROS = ['./', 'estilo.css?v=8', 'app.js?v=8', 'cachecol.js?v=8', 'caminho.js?v=8', 'config.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAIXA).then(c => c.addAll(FICHEIROS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('talisma-') && k !== CAIXA).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), fixo = u.hostname === 'fonts.gstatic.com' || u.pathname.startsWith('/firebasejs/');
-  if (e.request.method !== 'GET' || !(u.origin === location.origin || fixo || u.hostname === 'fonts.googleapis.com')) return;
+  if (e.request.method !== 'GET' || u.pathname.endsWith('/assistencias.json') || !(u.origin === location.origin || fixo || u.hostname === 'fonts.googleapis.com')) return;
   e.respondWith((async () => {
     const c = await caches.open(CAIXA), cop = await c.match(e.request, { ignoreSearch: e.request.mode === 'navigate' });
     if (cop && fixo) return cop;

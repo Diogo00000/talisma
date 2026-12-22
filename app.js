@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=7';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=7';
+import { Cachecol, textura } from './cachecol.js?v=8';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=8';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -121,6 +121,7 @@ function desenhaHoje(js) {
   relogio();
 }
 function relogio() {
+  const gc = $('gConta'), pc = gc && proxCasa(); if (pc) gc.textContent = hms((aberto(pc) ? fecho(pc) : quando(pc)) - new Date());
   const p = proximo, c = $('hConta'); if (!p || !p.hora) return c.textContent = '';
   const s = Math.floor((quando(p) - new Date()) / 1000);
   let n, t;
@@ -133,16 +134,9 @@ $('hPainel').onclick = async e => {
   const b = e.target.closest('button'); if (!b || !pronto) return;
   const a = b.dataset.a;
   if (a === 'monte') return abreMonte(); if (a === 'novo') return abreNovo();
-  if (a === 'grupo') { aba = 'palpites'; desenhaGrupo(); return mudaVista('grupo'); } if (a === 'registar') return abreFluxo(proximo.id); if (a === 'mudar') return abreFluxo(proximo.id); if (a === 'quem') return abreFluxo(proximo.id, 'quem'); if (a === 'palpite') return abrePalpite(proximo); if (a === 'oficial') return abrePalpite(jogos().find(j => j.id === b.dataset.j), true);
+  if (a === 'grupo') { aba = 'palpites'; desenhaGrupo(); return mudaVista('grupo'); } if (a === 'registar') return abreFluxo(proximo.id); if (a === 'mudar') return abreFluxo(proximo.id); if (a === 'quem') return abreFluxo(proximo.id, 'quem'); if (a === 'palpite') return abrePalpite(proxCasa());
   if (b.dataset.l) { poeLog(proximo.id, { ...proximo.log, local: b.dataset.l }, avisa); }
 };
-
-// ---------- Estilo visual, enquanto se escolhe ----------
-const ESTILOS = { estrada: '1. Holofotes', metro: '2. Metro', tatica: '3. Quadro tático', bilhetes: '4. Bilhetes', voo: '5. Voo da bola', forma: '6. Montanha-russa' };
-let estilo = 'metro'; try { const e = localStorage.getItem('estilo2'); if (Object.hasOwn(ESTILOS, e)) estilo = e; } catch { }
-document.documentElement.dataset.estilo = estilo;
-const segEstilo = () => $('cEstilo').innerHTML = Object.entries(ESTILOS).map(([k, t]) => `<button type="button" data-e="${k}" aria-pressed="${estilo === k}">${t}</button>`).join('');
-$('cEstilo').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; estilo = document.documentElement.dataset.estilo = b.dataset.e; try { localStorage.setItem('estilo2', estilo); } catch { } segEstilo(); desenha(); };
 
 // ---------- Caminho dos jogos ----------
 const COMP = { 'Liga Portugal': ['liga', 'Liga'], 'Liga dos Campeões': ['champions', 'Champions'], 'Taça de Portugal': ['taca', 'Taça de Portugal'], 'Taça da Liga': ['tacaliga', 'Taça da Liga'] };
@@ -164,16 +158,14 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && us
 let assMapa = '';
 function desenhaMapa(js) {
   const w = $('mapa').clientWidth; if (!w) return;
-  const p = proximo, l = js, k = JSON.stringify([w, estilo, p?.id, l.map(malha)]);
+  const p = proximo, l = js, k = JSON.stringify([w, p?.id, l.map(malha)]);
   if (k === assMapa) return; const quieto = !assMapa || encostado, z = escala(w); assMapa = k; fechaBalao(); $('mapa').style.setProperty('--z', z);
-  const pos = l.map((j, i) => ({ j, x: posX(j, letra(j), w, estilo), y: (90 + i * 82) * z, res: letra(j) })), h = (90 + (l.length - 1) * 82 + 46) * z, ip = p ? l.findIndex(j => j.id === p.id) : l.length - 1; repouso = (90 + ip * 82 + 46) * z;
-  $('mapa').style.height = h + 'px'; desenhaCaminho($('caminho'), pos, w, h, estilo, pos.filter((x, i) => i && x.j.data.slice(0, 7) !== pos[i - 1].j.data.slice(0, 7)).map(x => x.y - 41 * z));
-  let mes = '';
+  const pos = l.map((j, i) => ({ j, x: posX(j, w), y: (90 + i * 82) * z, res: letra(j) })), h = (90 + (l.length - 1) * 82 + 46) * z, ip = p ? l.findIndex(j => j.id === p.id) : l.length - 1; repouso = (90 + ip * 82 + 46) * z;
+  $('mapa').style.height = h + 'px'; desenhaCaminho($('caminho'), pos, w, h);
   $('paragens').innerHTML = pos.map(({ j, x, y }) => {
-    const m = dia(j, { month: 'long' }), novo = m !== mes, mesAnt = mes; mes = m; const prox = j.id === p?.id, nome = comp(j)[1];
+    const prox = j.id === p?.id, nome = comp(j)[1];
     const estado = prox ? 'próximo jogo' : j.gf == null ? 'por jogar' : { v: 'vitória', e: 'empate', d: 'derrota' }[letra(j)];
-    return (novo && mesAnt ? `<li class="mes" style="top:${y - 41 * z}px" aria-hidden="true">${esc(m.slice(0, 3))}</li>` : '') +
-      `<li style="top:${y}px;--x:${x}px"><button class="stop ${letra(j)}${prox ? ' prox' : ''}" data-id="${esc(j.id)}" aria-label="${esc(j.adv)}, ${esc(nome)}, ${ONDE[j.onde].toLowerCase()}, ${esc(dia(j))}, ${estado}">${miolo(j)}</button><span class="nm ${j.onde}" aria-hidden="true">${esc(j.adv)}</span></li>`;
+    return `<li style="top:${y}px;--x:${x}px"><button class="stop ${letra(j)}${prox ? ' prox' : ''}" data-id="${esc(j.id)}" aria-label="${esc(j.adv)}, ${esc(nome)}, ${ONDE[j.onde].toLowerCase()}, ${esc(dia(j))}, ${estado}">${miolo(j)}</button><span class="nm ${j.onde}" aria-hidden="true">${esc(j.adv)}</span></li>`;
   }).join('');
   if (quieto) vaiAoProximo(); setaProximo();
 }
@@ -202,10 +194,16 @@ function celebra(id) {
 }
 
 // ---------- Palpites de espectadores ----------
-// Cada um dá o seu palpite até ao apito inicial; até lá, ninguém vê os dos outros
+// Só nos jogos em casa. Abrem no apito inicial e fecham 75 minutos depois, no início da segunda parte,
+// porque o número oficial costuma ser anunciado no estádio por volta do minuto 67
+const JANELA = 75 * 60000;
 let esp = {}, paraEsp = null, meus = {}, espErro = '';
 const mil = n => Number(n).toLocaleString('pt-PT', { useGrouping: 'always' });
-const fecho = j => esp[j.id]?.fecho?.toDate?.() || quando(j);
+const fecho = j => esp[j.id]?.fecho?.toDate?.() || new Date(+quando(j) + JANELA);
+const proxCasa = () => jogos().find(j => j.onde === 'casa' && j.hora && fecho(j) > new Date());
+const aberto = j => quando(j) <= new Date() && fecho(j) > new Date();
+const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return s > 172800 ? Math.floor(s / 86400) + ' dias' : `${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}m ${String(s % 60).padStart(2, '0')}s`; };
+const horas = d => d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
 const refEsp = id => F.doc(fs, 'grupos', perfil.grupo, 'espectadores', id);
 const nomeDe = (uid, alt) => membros.find(m => m.id === uid)?.nome || alt || 'Alguém';
 const vencedores = d => {
@@ -217,10 +215,9 @@ function tiraPalpite(p) {
   if (perfil && !perfil.grupo) return '<button class="tira" data-a="grupo"><span>Palpites de espectadores</span><b>Começar</b></button>';
   if (espErro) return '<button class="tira" data-a="grupo"><span>Palpites de espectadores por ativar</span><b>Ver</b></button>';
   if (!perfil?.grupo || !grupo) return '';
-  const f = porFechar()[0];
-  if (f) return `<button class="tira" data-a="oficial" data-j="${esc(f.id)}"><span>Quantos espectadores houve? ${esc(f.adv)}</span><b>Dizer</b></button>`;
-  if (fecho(p) <= new Date()) return '';
-  const m = meus[p.id]; return `<button class="tira" data-a="palpite"><span>${m == null ? 'Quantos espectadores vão estar?' : `O teu palpite: <strong>${mil(m)}</strong> espectadores`}</span><b>${m == null ? 'Dar palpite' : 'Mudar'}</b></button>`;
+  const c = proxCasa(); if (!c) return '';
+  if (!aberto(c)) return c.id === p.id ? `<button class="tira" data-a="grupo"><span>Palpites de espectadores abrem no apito inicial</span><b>Ver</b></button>` : '';
+  const m = meus[c.id]; return `<button class="tira" data-a="palpite"><span>${m == null ? 'Quantos estão no estádio?' : `O teu palpite: <strong>${mil(m)}</strong> espectadores`}</span><b>${m == null ? 'Dar palpite' : 'Mudar'}</b></button>`;
 }
 const redesenha = () => { if (user && !document.querySelector('dialog[open]')) desenha(); };
 function ligaEsp() {
@@ -230,7 +227,7 @@ function ligaEsp() {
     for (const id of Object.keys(esp)) if (id !== 'inicio' && esp[id].ja?.includes(uid) && meus[id] === undefined) {
       meus[id] = null; F.getDoc(F.doc(fs, 'grupos', cod, 'espectadores', id, 'palpites', uid)).then(d => { if (d.exists()) { meus[id] = d.data().n; redesenha(); } }).catch(e => { console.error(e); delete meus[id]; });
     }
-    redesenha();
+    redesenha(); procuraOficial(); anuncia();
   }, e => { console.error(e); espErro = e.code === 'permission-denied' ? 'Os palpites ficam ativos quando quem gere a app publicar as regras novas no Firebase.' : 'Não consegui ler os palpites. Recarrega a página.'; redesenha(); });
 }
 const lerVotos = async id => Object.fromEntries((await F.getDocs(F.collection(fs, 'grupos', perfil.grupo, 'espectadores', id, 'palpites'))).docs.map(d => [d.id, d.data()]));
@@ -238,8 +235,8 @@ const votosHtml = (v, of, g = []) => `<ul class="votos">${Object.entries(v).sort
 let pj = null, pOficial = false;
 async function abrePalpite(j, oficial = false) {
   if (!j || !perfil?.grupo) return; pj = j; pOficial = oficial; const d = esp[j.id];
-  const casa = j.onde === 'fora' ? `${j.adv} x Sporting` : `Sporting x ${j.adv}`, hora = fecho(j).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
-  $('pTit').textContent = oficial ? 'Quantos estiveram?' : 'Quantos vão estar?';
+  const casa = j.onde === 'fora' ? `${j.adv} x Sporting` : `Sporting x ${j.adv}`, hora = horas(fecho(j));
+  $('pTit').textContent = oficial ? 'Quantos estiveram?' : 'Quantos estão no estádio?';
   $('pTxt').textContent = `${casa}, ${dia(j)}. ` + (oficial ? 'Põe o número oficial e a app dá o ponto a quem ficou mais perto.' : `Podes mudar até às ${hora}. Até lá, ninguém vê os palpites dos outros.`);
   const v = oficial ? d?.oficial : meus[j.id]; $('pNum').value = v == null ? '' : mil(v); $('pErro').textContent = ''; $('pOk').textContent = oficial ? 'Guardar número' : 'Guardar palpite';
   const ja = (d?.ja || []).filter(u => u !== user.uid).map(u => nomeDe(u));
@@ -254,19 +251,50 @@ $('fPalpite').onsubmit = async e => {
   if (!Number.isInteger(n) || n < 1 || n > 150000) return erro('Escreve um número entre 1 e 150 000.');
   if (!navigator.onLine) return erro('Precisas de rede para isto, para ser justo para todos.');
   if (!pOficial) {
-    if (fecho(j) <= new Date()) return erro('Os palpites para este jogo já fecharam.');
+    if (!aberto(j)) return erro(quando(j) > new Date() ? 'Os palpites só abrem no apito inicial.' : 'Os palpites para este jogo já fecharam.');
     const ok = await grava(async () => {
-      if (!esp[j.id]) await F.setDoc(refEsp(j.id), { fecho: F.Timestamp.fromDate(quando(j)), ja: [] }).catch(async x => { if (!(await F.getDoc(refEsp(j.id))).exists()) throw x; });
+      if (!esp[j.id]) await F.setDoc(refEsp(j.id), { fecho: F.Timestamp.fromDate(new Date(+quando(j) + JANELA)), ja: [] }).catch(async x => { if (!(await F.getDoc(refEsp(j.id))).exists()) throw x; });
       await F.setDoc(F.doc(fs, 'grupos', perfil.grupo, 'espectadores', j.id, 'palpites', uid), { nome: perfil.nome, n });
       if (!esp[j.id]?.ja?.includes(uid)) await F.updateDoc(refEsp(j.id), { ja: F.arrayUnion(uid) });
     }, erro);
-    if (ok) { meus[j.id] = n; $('dPalpite').close(); desenha(); avisa('Palpite guardado. Agora é esperar pelo apito.'); } return;
+    if (ok) { meus[j.id] = n; $('dPalpite').close(); desenha(); avisa('Palpite guardado. O ponto sai depois do jogo.'); } return;
   }
-  let v; if (await grava(async () => { v = await lerVotos(j.id); await F.updateDoc(refEsp(j.id), { oficial: n, votos: v, por: uid }); }, erro)) {
-    esp = { ...esp, [j.id]: { ...esp[j.id], oficial: n, votos: v } }; const g = vencedores(esp[j.id]); $('dPalpite').close(); desenha();
-    avisa(g.length ? `Ponto para ${g.map(u => nomeDe(u)).join(' e ')}.` : 'Guardado. Sem ponto: só houve um palpite.');
-  }
+  if (await grava(() => fechaJogo(j.id, n), erro)) { $('dPalpite').close(); desenha(); anuncia(); }
 };
+// Junta o número oficial aos palpites; a partir daí o ponto está dado para todos
+async function fechaJogo(id, n) {
+  const v = esp[id]?.votos || await lerVotos(id); await F.updateDoc(refEsp(id), { oficial: n, votos: v, por: user.uid });
+  esp = { ...esp, [id]: { ...esp[id], oficial: n, votos: v } };
+}
+// A assistência oficial é publicada em assistencias.json depois de cada jogo em casa
+let aProcurar = false;
+async function procuraOficial() {
+  if (aProcurar || !pronto || !grupo || espErro || !navigator.onLine || !porFechar().length) return; aProcurar = true;
+  try {
+    const r = await fetch('assistencias.json', { cache: 'no-cache' }); if (!r.ok) return; const a = await r.json(); let mudou = false;
+    for (const j of porFechar()) { const n = a[j.data]?.espectadores; if (Number.isInteger(n) && n > 0 && n <= 150000) { await fechaJogo(j.id, n); mudou = true; } }
+    if (mudou) { redesenha(); anuncia(); }
+  } catch (e) { console.error(e); } finally { aProcurar = false; }
+}
+setInterval(procuraOficial, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) procuraOficial(); });
+// Anuncia o ponto uma única vez a cada pessoa do grupo, em qualquer aparelho
+const anunciados = new Set();
+async function anuncia() {
+  if (!user || !grupo || document.querySelector('dialog[open]')) return;
+  const limite = Date.now() - 14 * 86400000, j = jogos().filter(x => vencedores(esp[x.id]).length && +quando(x) > limite && !anunciados.has(x.id)).pop(); if (!j) return;
+  anunciados.add(j.id); const uid = user.uid, ref = F.doc(fs, 'utilizadores', uid, 'avisos', j.id);
+  try { if ((await F.getDoc(ref)).exists()) return; } catch (e) { console.error(e); anunciados.delete(j.id); return; }
+  if (user?.uid !== uid || document.querySelector('dialog[open]')) { anunciados.delete(j.id); return; }
+  const d = esp[j.id], g = vencedores(d), eu = g.includes(uid), outros = g.filter(u => u !== uid).map(u => nomeDe(u, d.votos[u].nome));
+  $('qJogo').textContent = `Sporting x ${j.adv}, ${dia(j)}`;
+  $('qTit').textContent = eu && !outros.length ? 'O ponto é teu!' : eu ? `Ponto para ti e ${outros.join(' e ')}!` : `Ponto para ${outros.join(' e ')}!`;
+  const f = Math.abs(d.votos[g[0]].n - d.oficial); $('qMais').textContent = f ? `Falhou por ${mil(f)}.` : 'Acertou em cheio.';
+  $('qNum').textContent = mil(d.oficial); $('qLista').innerHTML = votosHtml(d.votos, d.oficial, g); $('dPonto').showModal();
+  F.setDoc(ref, { visto: true }).catch(e => console.error(e));
+}
+$('qFecha').onclick = () => $('dPonto').close(); $('dPonto').onclose = () => desenha();
+$('qVer').onclick = () => { $('dPonto').close(); aba = 'palpites'; desenhaGrupo(); mudaVista('grupo'); };
 function pontos() {
   const t = {}; for (const m of membros) t[m.id] = 0; for (const [u, n] of Object.entries(esp.inicio?.iniciais || {})) t[u] = (t[u] || 0) + n;
   for (const [id, d] of Object.entries(esp)) if (id !== 'inicio') for (const u of vencedores(d)) t[u] = (t[u] || 0) + 1;
@@ -275,11 +303,12 @@ function pontos() {
 }
 function palpitesHtml() {
   if (espErro) return `<p class="intro">${esc(espErro)}</p>`;
-  const js = jogos(), p = js.find(j => quando(j) > new Date() && j.gf == null), l = pontos(), nome = u => nomeDe(u, Object.values(esp).find(x => x.votos?.[u])?.votos[u].nome);
+  const js = jogos(), p = proxCasa(), l = pontos(), nome = u => nomeDe(u, Object.values(esp).find(x => x.votos?.[u])?.votos[u].nome);
   const m = p && meus[p.id], ja = p ? (esp[p.id]?.ja || []) : [], hist = js.filter(j => esp[j.id]?.oficial != null).reverse();
-  return `<p class="intro">Quem ficar mais perto do número de espectadores ganha 1 ponto.</p>
-    ${porFechar().map(j => `<div class="palpite"><div><h3>${esc(j.adv)}</h3><p>Os palpites fecharam. Falta o número oficial.</p></div><button class="bt ouro" data-of="${esc(j.id)}">Dizer quantos foram</button></div>`).join('')}
-    ${p ? `<div class="palpite"><div><h3>${esc(p.adv)}</h3><p>${esc(dia(p, { weekday: 'long', day: 'numeric', month: 'long' }))}${p.hora ? ', ' + esc(p.hora) : ''}</p>${m != null ? `<span class="n">${mil(m)}</span><p>o teu palpite</p>` : ''}<p class="fino">${ja.length ? `Já palpitaram: ${esc(ja.map(u => nomeDe(u)).join(', '))}` : 'Ainda ninguém deu palpite.'}</p></div><button class="bt ${m != null ? 'vazio' : 'ouro'}" data-pa="${esc(p.id)}">${m != null ? 'Mudar palpite' : 'Dar palpite'}</button></div>` : ''}
+  const ab = p && aberto(p), palp = ja.length ? `<p class="fino">Já palpitaram: ${esc(ja.map(u => nomeDe(u)).join(', '))}</p>` : '';
+  return `<p class="intro">Só nos jogos em casa e durante o jogo. Quem ficar mais perto do número oficial ganha 1 ponto.</p>
+    ${porFechar().map(j => `<div class="palpite"><div><h3>${esc(j.adv)}</h3><p>Os palpites fecharam. O ponto é dado sozinho quando sair o número oficial.</p></div><button class="lig" data-of="${esc(j.id)}">Escrever eu o número</button></div>`).join('')}
+    ${!p ? '<div class="palpite"><p>Ainda não há outro jogo em casa marcado.</p></div>' : `<div class="palpite"><div><p>${ab ? 'Palpites abertos, fecham daqui a' : 'Os palpites abrem daqui a'}</p><span class="n" id="gConta"></span><h3>${esc(p.adv)}</h3><p>${esc(p.data === hojeStr() ? 'Hoje' : dia(p, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${esc(p.hora)}, em casa</p>${m != null ? `<p>O teu palpite: <b class="meu">${mil(m)}</b></p>` : ''}${ab ? palp : ''}</div>${ab ? `<button class="bt ${m != null ? 'vazio' : 'ouro'}" data-pa="${esc(p.id)}">${m != null ? 'Mudar palpite' : 'Dar palpite'}</button>` : ''}</div>`}
     ${l.map(x => `<div class="pos${x.u === user.uid ? ' eu' : ''}${x.lugar === 1 && x.p ? ' lider' : ''}"><span class="n">${x.lugar}</span><div><h3>${esc(nome(x.u))}</h3></div><span class="n p">${x.p}<small>${x.p === 1 ? 'ponto' : 'pontos'}</small></span></div>`).join('')}
     <button class="lig" id="gPontos">Já tínhamos pontos de antes</button>
     ${hist.length ? `<h3 style="margin:34px 0 14px">Jogos anteriores</h3>${hist.map(j => `<div class="bloco"><p class="topo"><b>${esc(j.adv)}, ${esc(dia(j))}</b><button class="lig" data-of="${esc(j.id)}" aria-label="Corrigir o número de espectadores">${mil(esp[j.id].oficial)} espectadores</button></p>${votosHtml(esp[j.id].votos || {}, esp[j.id].oficial, vencedores(esp[j.id]))}</div>`).join('')}` : ''}`;
@@ -377,7 +406,7 @@ function desenhaGrupo() {
   const v = $('v-grupo'), tem = !!perfil?.grupo;
   if (!tem) {
     if ($('gCod')) return;
-    v.innerHTML = `<h2>Quantos vão estar no estádio?</h2><p class="intro">Cada um dá o seu palpite antes do apito e quem ficar mais perto ganha 1 ponto. Para jogarem, criem um grupo ou entrem com um código. O grupo também mostra quem dá mais sorte ao Sporting, mas nunca as tuas notas, comentários ou companhia.</p><p class="erro" id="gErro" role="alert" style="margin-bottom:14px">${esc(erroGrupo)}</p>
+    v.innerHTML = `<h2>Quantos estão no estádio?</h2><p class="intro">Nos jogos em casa, cada um dá o seu palpite durante o jogo e quem ficar mais perto ganha 1 ponto. Para jogarem, criem um grupo ou entrem com um código. O grupo também mostra quem dá mais sorte ao Sporting, mas nunca as tuas notas, comentários ou companhia.</p><p class="erro" id="gErro" role="alert" style="margin-bottom:14px">${esc(erroGrupo)}</p>
       <div class="duo"><form id="fJunta" novalidate><h3>Tenho um código</h3><input id="gCod" aria-label="Código do grupo" maxlength="8" autocapitalize="characters" autocomplete="off" value="${esc(convite)}"><button class="bt ouro">Entrar no grupo</button></form>
       <form id="fCria" novalidate><h3>Criar um grupo</h3><input id="gNome" aria-label="Nome do grupo" placeholder="Nome do grupo" maxlength="40" autocomplete="off"><button class="bt vazio">Criar grupo</button></form></div>`;
     $('fJunta').onsubmit = junta; $('fCria').onsubmit = cria; return;
@@ -387,7 +416,7 @@ function desenhaGrupo() {
     ${l.map((m, i) => `<div class="pos${m.id === user?.uid ? ' eu' : ''}${m.ok && !i ? ' lider' : ''}"><span class="n">${m.ok ? i + 1 : ''}</span><div><h3>${esc(m.nome)}</h3><small>${m.ok ? `${+m.vS} vitórias em ${plural(+m.nS)}` : `Faltam ${5 - m.nS} para entrar`}</small></div><span class="n p">${m.ok ? m.p + '%' : ''}</span>${m.ok ? `<div class="fio"><i style="width:${m.p}%"></i></div>` : ''}</div>`).join('')}`;
   v.innerHTML = `<h2>${esc(grupo?.nome || 'O teu grupo')}</h2><div class="seg abas">${[['palpites', 'Palpites'], ['sorte', 'Quem dá sorte']].map(([k, t]) => `<button data-aba="${k}" aria-pressed="${aba === k}">${t}</button>`).join('')}</div>${aba === 'palpites' ? palpitesHtml() : sorte}
     <div class="acoes"><button class="bt ouro" id="gConvida">Convidar amigos</button><button class="bt vazio" id="gSai">Sair do grupo</button></div><p>Código do grupo: <b id="gCodigo">${esc(perfil.grupo)}</b></p><p class="erro" id="gErro" role="alert">${esc(erroGrupo)}</p>`;
-  $('gConvida').onclick = convida; $('gSai').onclick = saiGrupo;
+  relogio(); $('gConvida').onclick = convida; $('gSai').onclick = saiGrupo;
 }
 let ultimo = '';
 async function sincroniza(js) {
@@ -560,7 +589,7 @@ $('fNovo').onsubmit = async e => {
 };
 
 // ---------- Conta ----------
-$('bConta').onclick=()=>{if(!user)return;segEstilo();$('cMail').textContent=user.email;$('cNome').value=perfil?.nome||'';$('cPass').value='';$('cErro').textContent='';$('dConta').showModal()};
+$('bConta').onclick=()=>{if(!user)return;$('cMail').textContent=user.email;$('cNome').value=perfil?.nome||'';$('cPass').value='';$('cErro').textContent='';$('dConta').showModal()};
 $('cFecha').onclick=()=>$('dConta').close();
 $('cSai').onclick=async()=>{
   // Não deixa sair com registos por enviar, nem deixa dados no aparelho
@@ -622,7 +651,7 @@ async function entra(u) {
 }
 setInterval(relogio, 1000);
 let antes = ''; // Redesenha quando o jogo começa ou muda o dia
-setInterval(() => { const k = hojeStr() + (proximo && comecou(proximo)); if (k !== antes) { if (user && !document.querySelector('dialog[open]')) { antes = k; desenha(); } } }, 5000);
+setInterval(() => { const c = proxCasa(), k = hojeStr() + (proximo && comecou(proximo)) + (c ? c.id + aberto(c) : ''); if (k !== antes) { if (user && !document.querySelector('dialog[open]')) { antes = k; desenha(); } } }, 5000);
 addEventListener('resize', () => user && desenhaHoje(jogos())); document.fonts?.ready.then(() => { ajuste = ''; if (user) desenhaHoje(jogos()); });
 $('entrada').hidden || capa.mostra(true);
 (async()=>{

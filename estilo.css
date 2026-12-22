@@ -69,28 +69,9 @@ main{padding-bottom:var(--nav)}
 #paragens .stop.prox{width:62px;height:62px;margin:-31px}.stop.prox>svg{width:34px;height:34px}
 .stop.prox::after{content:"";position:absolute;inset:-3px;border-radius:inherit;border:3px solid var(--ouro);animation:onda 2.4s ease-out infinite}@keyframes onda{to{transform:scale(1.45);opacity:0}}
 .stop.novo{animation:salta .7s var(--mola) 2}@keyframes salta{40%{transform:scale(1.35)}}
-/* 1. Holofotes: aceso ganhou, a meia luz empatou, apagado perdeu */
-[data-estilo=estrada] .stop{background:#fff6cf;color:#3b2c00;border-color:#ffe078;box-shadow:0 0 0 6px #ffe07833,0 0 26px 7px #ffd84a8c!important}[data-estilo=estrada] .stop.e{background:#a99a62;border-color:#c9ba80;box-shadow:0 0 0 5px #ffe0781f!important}[data-estilo=estrada] .stop.d{background:#0d1f18;color:#7f9b8e;border-color:#4d6a5d;box-shadow:none!important}
-[data-estilo=estrada] .stop.prox{background:var(--la)!important}
-/* 2. Metro: estações com o nome do adversário; o aro diz o resultado */
-.nm{display:none}
-[data-estilo=metro] .stop{background:#36d68a;color:#04241a;border:4px solid #00281b}[data-estilo=metro] .stop.e{background:#cfdad3}[data-estilo=metro] .stop.d{background:#ff6652}[data-estilo=metro] .stop.prox{border-color:var(--la)}[data-estilo=metro] .stop>svg{width:25px;height:25px}[data-estilo=metro] .stop.prox>svg{width:30px;height:30px}
-[data-estilo=metro] .nm{display:block;position:absolute;top:0;transform:translateY(-50%);width:calc(62px*var(--z));font:900 calc(19px*var(--z))/.9 var(--tit);color:var(--la)}[data-estilo=metro] .nm.casa{left:calc(var(--x) + 34px*var(--z))}[data-estilo=metro] .nm.fora{right:calc(100% - var(--x) + 34px*var(--z));text-align:right}[data-estilo=metro] .nm.neutro{left:calc(var(--x) + 34px*var(--z));width:calc(58px*var(--z))}[data-estilo=metro] .prox+.nm{display:none}[data-estilo=metro] .mes{display:none!important}
-/* 3. Quadro tático: giz cheio ganhou, meio empatou, só contorno perdeu */
-[data-estilo=tatica] .stop{background:#f4f8f4;color:#014a32;border:3px solid #f4f8f4}[data-estilo=tatica] .stop.e{background:linear-gradient(90deg,#f4f8f4 50%,#5e8f79 50%)}[data-estilo=tatica] .stop.d{background:#014a32;color:#f4f8f4}
-/* 4. Bilhetes: o resultado à vista, com a barra a dizer se ganhou */
-[data-estilo=bilhetes] .stop{background:#1aa765}[data-estilo=bilhetes] .stop.e{background:#9fb0a6;color:var(--tinta)}[data-estilo=bilhetes] .stop.d{background:#14201b}
-[data-estilo=bilhetes] #paragens .stop{width:78px;height:62px;margin:-31px -39px;border:0;border-radius:7px;background:var(--papel);color:var(--tinta);rotate:-4deg;grid-template-columns:auto auto;justify-content:center;gap:0 5px;padding-top:9px;align-content:center;box-shadow:0 5px 12px #0006;background-image:linear-gradient(#1aa765 0 0);background-size:100% 11px;background-repeat:no-repeat}
-[data-estilo=bilhetes] #paragens li:has(.fora) .stop{rotate:4deg}[data-estilo=bilhetes] #paragens .stop.e{background-image:linear-gradient(#9fb0a6 0 0)}[data-estilo=bilhetes] #paragens .stop.d{background-image:linear-gradient(#14201b 0 0)}
-[data-estilo=bilhetes] #paragens .stop>svg{width:21px;height:21px}[data-estilo=bilhetes] #paragens .stop em{display:block;font:900 33px/1 var(--tit);white-space:nowrap}[data-estilo=bilhetes] #paragens .stop i{bottom:-9px;right:-7px}
-[data-estilo=bilhetes] #paragens .stop.prox{width:84px;height:70px;margin:-35px -42px;background-image:none}[data-estilo=bilhetes] #paragens .stop.prox>svg{width:38px;height:38px}[data-estilo=bilhetes] #paragens .stop.x{background-image:none;padding-top:0;grid-template-columns:auto}[data-estilo=bilhetes] #paragens .stop.x>svg{width:28px;height:28px}[data-estilo=bilhetes] #paragens .stop.prox>svg{width:38px;height:38px}
-/* 5. Voo da bola: branca ganhou, cinzenta empatou, escura perdeu */
-[data-estilo=voo] .stop{background:#fff;color:#06281b;border-color:#fff}[data-estilo=voo] .stop.e{background:#8fae9f;border-color:#8fae9f}[data-estilo=voo] .stop.d{background:#052418;color:#b9d0c4;border-color:#5c8271}
-/* 6. Montanha-russa: a posição é o resultado */
-#guia{display:none;position:absolute;z-index:1;top:calc(12px + var(--cima));left:0;right:0;justify-content:center;gap:calc(22px*min(1.3,1));font:900 22px/1 var(--tit);color:var(--mut);pointer-events:none;padding:8px 0;background:#014a32}#guia b{width:18px;text-align:center}[data-estilo=forma] #guia{display:flex}
-[data-estilo=forma] .stop{background:#36d68a;color:#04241a;border-color:#04241a}[data-estilo=forma] .stop.e{background:#dfe9e2}[data-estilo=forma] .stop.d{background:#ff6652}
-[data-estilo=forma] .mes{justify-content:start;padding-left:2px}
-#paragens .mes{display:grid;place-items:center;z-index:1;pointer-events:none;font:900 17px/1 var(--tit);color:var(--ouro);text-shadow:0 0 6px #00180f,0 0 6px #00180f,0 0 3px #00180f}#paragens .mes::first-letter{text-transform:uppercase}
+/* Verde ganhou, cinzento empatou, vermelho perdeu */
+.stop{background:#36d68a;color:#04241a;border:4px solid #00281b}.stop.e{background:#cfdad3}.stop.d{background:#ff6652}.stop.prox{border-color:var(--la)}.stop>svg{width:25px;height:25px}.stop.prox>svg{width:30px;height:30px}
+.nm{display:block;pointer-events:none;position:absolute;top:0;transform:translateY(-50%);width:calc(72px*var(--z));font:900 calc(19px*var(--z))/.9 var(--tit);color:var(--la)}.nm.casa{left:calc(var(--x) + 34px*var(--z))}.nm.fora{right:calc(100% - var(--x) + 34px*var(--z));text-align:right}.nm.neutro{left:calc(var(--x) + 30px*var(--z));width:calc(62px*var(--z));font-size:calc(17px*var(--z))}.prox+.nm{display:none}
 #balao{position:absolute;z-index:4;width:min(244px,60vw);background:var(--papel);color:var(--tinta);border-radius:16px;padding:16px;box-shadow:0 14px 34px #0007;animation:abre .2s var(--mola)}@keyframes abre{from{transform:scale(.85);opacity:0}}
 #balao::after{content:"";position:absolute;right:-8px;top:var(--bico);width:20px;height:20px;margin-top:-10px;background:inherit;transform:rotate(45deg)}
 #balao .eq{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font:900 34px/1 var(--tit);overflow-wrap:anywhere}#balao p{margin:10px 0 12px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}#balao .bt{width:100%;min-height:46px;font-size:16px;position:relative;z-index:1}.bt.tinta{background:var(--tinta);color:var(--la)}
@@ -195,3 +176,9 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
 #pNum{font:900 64px/1 var(--tit);min-height:86px}#ptLista{display:grid;gap:12px}.tira strong{color:var(--ouro)}
 [autofocus]:focus{outline:0}
 @media(max-width:350px){.lista button{grid-template-columns:66px 1fr auto;gap:12px}.lista .stop{margin-left:0}}
+.palpite .n#gConta{font-size:64px;margin:4px 0 14px;font-variant-numeric:tabular-nums}.palpite .meu{color:var(--ouro);font:900 30px/1 var(--tit)}
+/* Anúncio do ponto */
+#dPonto{width:min(420px,100% - 32px);margin:auto;border-radius:26px;background:var(--ouro);color:var(--tinta);max-height:92dvh;overflow:auto}
+.ponto{padding:28px 24px 18px;display:grid;gap:10px}.ponto>p{font-weight:600}.ponto h2{font-size:64px;overflow-wrap:anywhere}.ponto .ofi{display:flex;align-items:baseline;gap:10px;margin-top:6px}.ponto .ofi .n{font-size:52px}
+.ponto .votos{background:#04241a14;border-radius:16px;padding:14px 16px;margin:2px 0 8px}.ponto .votos .ganhou{color:inherit;font-weight:700}.ponto .votos small{color:#04241ac7}.ponto .votos li:not(.ganhou){opacity:.82}
+.ponto .bt{background:var(--tinta);color:var(--la)}.ponto .lig{color:var(--tinta)}

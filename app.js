@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=12';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=12';
+import { Cachecol, textura } from './cachecol.js?v=13';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=13';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -92,8 +92,10 @@ const botoesLocal = (sel, nao = 'Não vi') => Object.entries(LOCAIS).map(([k, t]
 const porRegistar = js => js.filter(j => j.gf != null && !j.log?.local);
 
 const VERBO = { casa: 'Sporting recebe', fora: 'Sporting visita', neutro: 'Sporting joga com' };
-const RECINTO = { 'Benfica': 'Estádio da Luz, Lisboa', 'Manchester City': 'Etihad Stadium, Manchester' };
-const recinto = j => j.onde === 'casa' ? 'Estádio José Alvalade, Lisboa' : j.id === 'j2027-01-05' ? 'Estádio Municipal de Leiria' : j.onde === 'fora' ? RECINTO[j.adv] || `Em casa do adversário` : 'Campo neutro';
+// Estádio de cada jogo fora. Se o adversário não estiver aqui, mostra-se só a competição
+const RECINTO = { 'Estrela da Amadora': 'José Gomes', 'Rio Ave': 'Estádio dos Arcos', 'Famalicão': 'Municipal de Famalicão', 'Braga': 'Municipal de Braga', 'Lens': 'Bollaert-Delelis', 'Casa Pia': 'Municipal de Rio Maior', 'Shakhtar': 'Stamford Bridge', 'FC Porto': 'Estádio do Dragão', 'Roma': 'Olímpico de Roma', 'Gil Vicente': 'Cidade de Barcelos', 'Benfica': 'Estádio da Luz', 'Manchester City': 'Etihad Stadium' };
+const recinto = j => j.onde === 'casa' ? 'José Alvalade' : j.id === 'j2027-01-05' ? 'Municipal de Leiria' : j.onde === 'fora' ? RECINTO[j.adv] : '';
+const compEstadio = j => { const r = recinto(j); return `<span class="ce">${esc(j.comp)}${r ? ' |' : ''}</span>${r ? ` <span class="ce">${esc(r)}</span>` : ''}`; };
 
 const juntos = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l.at(-1);
 const linhaP = (a, ic, t, v, x = '') => `<button class="lp ${x}" data-a="${a}">${icone(ic)}<span>${t}</span><b>${v}</b><i></i></button>`;
@@ -109,7 +111,7 @@ function desenhaHoje(js) {
   } else {
     const h = p.data === hojeStr();
     $('hQuando').textContent = (h ? 'Hoje' : dia(p, { weekday: 'long', day: 'numeric', month: 'long' })).replace(/^./, c => c.toUpperCase()) + (p.hora ? ', ' + p.hora : '');
-    $('hVerbo').textContent = VERBO[p.onde]; $('hAdv').textContent = p.adv; $('hOnde').textContent = p.comp;
+    $('hVerbo').textContent = VERBO[p.onde]; $('hAdv').textContent = p.adv; $('hOnde').innerHTML = compEstadio(p);
     const l = p.log, q = l?.quem?.length ? 'com ' + juntos(l.quem) : '';
     const r = comecou(p) ? ['registar', 'hoje', 'Como correu?', 'Resultado, nota e melhor em campo', 'Registar', 1]
       : !l?.local ? ['mudar', 'estadio', 'Onde vais ver?', 'E com quem', 'Escolher', 1]
@@ -147,7 +149,7 @@ const COMP = { 'Liga Portugal': ['liga', 'Liga'], 'Liga dos Campeões': ['champi
 const comp = j => COMP[j.comp] || ['outra', j.comp];
 // A paragem mostra a competição, o resultado e, no canto, se é em casa ou fora. Onde a pessoa viu está na ficha do jogo
 const LADO = { casa: 'estadio', fora: 'aviao' };
-const miolo = j => `<svg aria-hidden="true"><use href="#c-${comp(j)[0]}"/></svg>${j.gf == null ? '' : `<em>${marcador(j)}</em>`}${LADO[j.onde] ? `<i class="lg"><svg aria-hidden="true"><use href="#i-${LADO[j.onde]}"/></svg></i>` : ''}`;
+const miolo = j => `<svg class="k-${comp(j)[0]}" aria-hidden="true"><use href="#c-${comp(j)[0]}"/></svg>${j.gf == null ? '' : `<em>${marcador(j)}</em>`}${LADO[j.onde] ? `<i class="lg"><svg aria-hidden="true"><use href="#i-${LADO[j.onde]}"/></svg></i>` : ''}`;
 // Posição de repouso: o próximo jogo é o último que se vê; os seguintes só aparecem ao deslizar para baixo
 let repouso = 0;
 const alvo = () => Math.max(0, repouso - $('rolo').clientHeight);
@@ -180,7 +182,7 @@ function abreBalao(b) {
   const fut = j.gf == null, eq = [['Sporting', j.gf], [j.adv, j.ga]]; if (j.onde === 'fora') eq.reverse();
   const det = [l?.local && (l.local === 'nao' ? (fut ? 'Não vais ver' : 'Não viste') : (fut ? 'Vais ver ' : 'Viste ') + { estadio: 'no estádio', casa: 'no sofá', cafe: 'no café' }[l.local]), l?.nota && 'nota ' + l.nota, l?.quem?.length && 'com ' + l.quem.join(', ')].filter(Boolean).join(', ');
   const acao = !fut ? (det ? 'Ver bilhete' : 'Dizer onde vi') : comecou(j) ? 'Registar o jogo' : det ? 'Mudar' : 'Dizer onde vou ver';
-  B.innerHTML = `<div class="eq">${eq.map(([n, g]) => `<b>${esc(n)}</b><b>${fut ? '' : +g}</b>`).join('')}</div><p>${esc(j.comp)}, ${esc(dia(j))}${fut ? `, ${esc(j.hora || 'hora por confirmar')}<br>${esc(recinto(j))}` : ''}${det ? `<br><strong>${esc(det)}</strong>` : fut ? '' : '<br>Ainda não disseste onde viste.'}</p><button class="bt ${det ? 'tinta' : 'ouro'}" data-id="${esc(j.id)}">${acao}</button>`;
+  B.innerHTML = `<div class="eq">${eq.map(([n, g]) => `<b>${esc(n)}</b><b>${fut ? '' : +g}</b>`).join('')}</div><p>${esc(dia(j))}${fut ? `, ${esc(j.hora || 'hora por confirmar')}` : ''}<br>${compEstadio(j)}${det ? `<br><strong>${esc(det)}</strong>` : fut ? '' : '<br>Ainda não disseste onde viste.'}</p><button class="bt ${det ? 'tinta' : 'ouro'}" data-id="${esc(j.id)}">${acao}</button>`;
   // À esquerda da paragem, dentro do ecrã
   B.hidden = false; const V = $('v-hoje').getBoundingClientRect(), r = b.getBoundingClientRect(), y = r.top + r.height / 2 - V.top, alto = B.offsetHeight;
   const t = Math.max(12, Math.min(V.height - alto - 12, y - alto / 2)); B.style.top = t + 'px'; B.style.left = Math.max(12, r.left - V.left - B.offsetWidth - 16) + 'px'; B.style.setProperty('--bico', Math.max(18, Math.min(alto - 18, y - t)) + 'px');
@@ -343,7 +345,7 @@ function desenhaEpoca(js) {
   $('v-epoca').innerHTML = `<div class="topo"><h2>A tua época</h2><button class="bt vazio" data-a="novo" aria-label="Adicionar jogo">Adicionar</button></div>
     <p class="intro">${c.v} vitórias em ${plural(c.n)}. Viste ${v}.${falta ? '' : ''}</p>
     ${falta ? `<button class="bt ouro" data-a="monte" style="margin-bottom:26px">Registar ${falta === 1 ? 'o que falta' : 'os ' + falta + ' que faltam'}</button>` : ''}
-    <div class="chave">${[['v', 'Ganhou'], ['e', 'Empatou'], ['d', 'Perdeu']].map(([k, t]) => `<span><span class="stop ${k}"></span>${t}</span>`).join('')}<span>${icone('estadio')}Em casa</span><span>${icone('aviao')}Fora</span></div>
+    <div class="chave">${[['v', 'Ganhou'], ['e', 'Empatou'], ['d', 'Perdeu']].map(([k, t]) => `<span><span class="stop ${k}"></span>${t}</span>`).join('')}<span>${icone('estadio')}Em casa</span><span>${icone('aviao')}Fora</span>${Object.entries(COMP).map(([n, [k]]) => `<span><svg class="k-${k}" aria-hidden="true"><use href="#c-${k}"/></svg>${n}</span>`).join('')}</div>
     <div class="lista">${pas.map(linha).join('')}</div>
     ${fut.length ? `<h3 style="margin:44px 0 6px">A seguir</h3><div class="lista">${fut.map(linha).join('')}</div>` : ''}
     <p class="fino">Resultados e calendário recolhidos a 22 de dezembro de 2026. Os seguintes são registados por ti.</p>`;
@@ -375,7 +377,7 @@ function desenhaSorte(js) {
   if (filtro === 'vi') { const o = ['estadio', 'casa', 'cafe'].map(k => [LOCAIS[k], conta(S.filter(j => j.log.local === k))]).filter(x => x[1].n); cards.push(carta_('Vitórias por sítio', barras(o), 'Onde estavas quando o Sporting ganhou.')); }
   cards.push(carta_('Em casa e fora', barras([['casa', 'Em casa'], ['fora', 'Fora'], ['neutro', 'Campo neutro']].map(([k, t]) => [t, conta(l.filter(j => j.onde === k))]).filter(x => x[1].n))));
   const cs = [...new Set(l.map(j => j.comp))].map(k => { const x = l.filter(j => j.comp === k), y = conta(x), z = x.filter(j => letra(j) === 'e').length; return [k, y.n, y.v, z, y.n - y.v - z]; }).sort((a, b) => b[1] - a[1]);
-  cards.push(carta_('Por competição', `<table><thead><tr><th scope="col">Competição</th>${[['J', 'Jogos'], ['V', 'Vitórias'], ['E', 'Empates'], ['D', 'Derrotas']].map(([a, b]) => `<th scope="col"><abbr title="${b}">${a}</abbr></th>`).join('')}</tr></thead><tbody>${cs.map(r => `<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).map(n => `<td>${n}</td>`).join('')}</tr>`).join('')}</tbody></table>`));
+  cards.push(carta_('Por competição', `<table><thead><tr><th scope="col">Competição</th>${[['J', 'Jogos'], ['V', 'Vitórias'], ['E', 'Empates'], ['D', 'Derrotas']].map(([a, b]) => `<th scope="col"><abbr title="${b}">${a}</abbr></th>`).join('')}</tr></thead><tbody>${cs.map(r => `<tr><th scope="row"><svg class="k-${comp({ comp: r[0] })[0]}" aria-hidden="true"><use href="#c-${comp({ comp: r[0] })[0]}"/></svg>${esc(r[0])}</th>${r.slice(1).map(n => `<td>${n}</td>`).join('')}</tr>`).join('')}</tbody></table>`));
   if (filtro === 'vi') {
     const g = {}; S.forEach(j => (j.log.quem || []).forEach(q => { const k = q.toLocaleLowerCase('pt'); (g[k] ??= { t: q, l: [] }).l.push(j); }));
     const p = Object.values(g).map(x => [x.t, conta(x.l)]).sort((a, b) => b[1].n - a[1].n || b[1].p - a[1].p).slice(0, 6);
@@ -599,7 +601,7 @@ function carta() {
   const { l, i } = monte, j = l[i]; $('mVolta').style.visibility = i ? '' : 'hidden'; $('mProg').textContent = j ? `${i + 1} de ${l.length}` : '';
   $('mResto').hidden = !j; $('mResto').dataset.c = ''; $('mResto').textContent = 'Não vi mais nenhum dos que faltam';
   $('mTit').textContent = j ? 'Onde viste este?' : 'Está tudo registado';
-  $('mCarta').innerHTML = j ? `<div class="carta"><h3>${esc(j.adv)}</h3><span class="n">${marcador(j)}</span><p>${esc(dia(j))}, ${ONDE[j.onde].toLowerCase()}, ${esc(j.comp)}</p></div>` : `<div class="carta"><p>O teu caminho tem agora todos os jogos. Podes juntar notas e companhia a cada um na Época.</p><button type="button" class="bt ouro" id="mVer" style="margin-top:24px">Ver estatísticas</button></div>`;
+  $('mCarta').innerHTML = j ? `<div class="carta"><h3>${esc(j.adv)}</h3><span class="n">${marcador(j)}</span><p>${esc(dia(j))}<br>${compEstadio(j)}</p></div>` : `<div class="carta"><p>O teu caminho tem agora todos os jogos. Podes juntar notas e companhia a cada um na Época.</p><button type="button" class="bt ouro" id="mVer" style="margin-top:24px">Ver estatísticas</button></div>`;
   $('mLocais').innerHTML = j ? botoesLocal(logs[j.id]?.local) : ''; if (!j) $('mVer').onclick = () => { $('dMonte').close(); mudaVista('sorte'); };
 }
 $('mLocais').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; const j = monte.l[monte.i], d = { ...logs[j.id], local: b.dataset.l }; logs = { ...logs, [j.id]: d }; poeLog(j.id, d, t => $('mErro').textContent = `${j.adv}: ${t}`); monte.i++; carta(); };
@@ -614,7 +616,7 @@ $('mVolta').onclick = () => { monte.i--; carta(); }; $('mFecha').onclick = () =>
 let bj = null;
 function abreBilhete(j) {
   bj = j; const l = j.log, casa = ['Sporting', +j.gf], fora = [j.adv, +j.ga], eq = j.onde === 'fora' ? [fora, casa] : [casa, fora];
-  $('bCorpo').innerHTML = `<div class="bilhete"><div class="riscas"></div><div class="c"><p style="margin:0 0 14px">${esc(j.comp)}, ${esc(dia(j, { weekday: 'long', day: 'numeric', month: 'long' }))}</p><div class="eq">${eq.map(([n, g]) => `<h3>${esc(n)}</h3><span class="n">${g}</span>`).join('')}</div>${l.com ? `<p><q>${esc(l.com)}</q></p>` : ''}${l.quem?.length ? `<p>Com ${esc(l.quem.join(', '))}</p>` : ''}</div><div class="talao"><span><b>${LOCAIS[l.local]}</b><small>lugar</small></span>${l.nota ? `<span><b>${+l.nota} em 10</b><small>nota</small></span>` : ''}${l.mvp ? `<span><b>${esc(l.mvp)}</b><small>melhor em campo</small></span>` : ''}</div></div>`;
+  $('bCorpo').innerHTML = `<div class="bilhete"><div class="riscas"></div><div class="c"><p style="margin:0 0 14px">${esc(dia(j, { weekday: 'long', day: 'numeric', month: 'long' }))}<br>${compEstadio(j)}</p><div class="eq">${eq.map(([n, g]) => `<h3>${esc(n)}</h3><span class="n">${g}</span>`).join('')}</div>${l.com ? `<p><q>${esc(l.com)}</q></p>` : ''}${l.quem?.length ? `<p>Com ${esc(l.quem.join(', '))}</p>` : ''}</div><div class="talao"><span><b>${LOCAIS[l.local]}</b><small>lugar</small></span>${l.nota ? `<span><b>${+l.nota} em 10</b><small>nota</small></span>` : ''}${l.mvp ? `<span><b>${esc(l.mvp)}</b><small>melhor em campo</small></span>` : ''}</div></div>`;
 
   $('bErro').textContent = ''; $('bApaga').textContent = 'Apagar'; $('dBilhete').showModal();
 }

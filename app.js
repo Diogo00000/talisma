@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=9';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=9';
+import { Cachecol, textura } from './cachecol.js?v=10';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=10';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -95,22 +95,26 @@ const VERBO = { casa: 'Sporting recebe', fora: 'Sporting visita', neutro: 'Sport
 const RECINTO = { 'Benfica': 'Estádio da Luz, Lisboa', 'Manchester City': 'Etihad Stadium, Manchester' };
 const recinto = j => j.onde === 'casa' ? 'Estádio José Alvalade, Lisboa' : j.id === 'j2027-01-05' ? 'Estádio Municipal de Leiria' : j.onde === 'fora' ? RECINTO[j.adv] || `Em casa do adversário` : 'Campo neutro';
 
+const juntos = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l.at(-1);
+const linhaP = (a, ic, t, v, x = '') => `<button class="lp ${x}" data-a="${a}">${icone(ic)}<span>${t}</span><b>${v}</b><i></i></button>`;
 let proximo = null, ajuste = '';
 function desenhaHoje(js) {
   const p = proximo = js.find(j => j.gf == null), falta = porRegistar(js).length;
   $('hPainel').inert = !pronto;
-  const tira = falta ? `<button class="tira" data-a="monte"><span>${falta === 1 ? 'Falta 1 jogo' : `Faltam ${falta} jogos`} para completar o caminho</span><b>Registar</b></button>` : '';
+  // Todas as linhas têm a mesma forma: ícone, o que é, valor e seta
+  const falt = falta ? linhaP('monte', 'epoca', 'Jogos por registar', falta) : '';
   if (!p) {
     $('hQuando').textContent = ''; $('hVerbo').textContent = 'Sem jogos'; $('hAdv').textContent = 'marcados'; $('hOnde').textContent = '';
-    $('hPainel').innerHTML = `<button class="bt ouro" data-a="novo">Adicionar o próximo jogo</button>${tira}`;
+    $('hPainel').innerHTML = `<button class="bt ouro" data-a="novo">Adicionar o próximo jogo</button>${falt}`;
   } else {
     const h = p.data === hojeStr();
     $('hQuando').textContent = (h ? 'Hoje' : dia(p, { weekday: 'long', day: 'numeric', month: 'long' })).replace(/^./, c => c.toUpperCase()) + (p.hora ? ', ' + p.hora : '');
     $('hVerbo').textContent = VERBO[p.onde]; $('hAdv').textContent = p.adv; $('hOnde').textContent = p.comp;
-    $('hPainel').innerHTML = comecou(p)
-      ? `<button class="bt ouro" data-a="registar">Registar o jogo</button>${tira}`
-      : `<h3>Onde vais ver?</h3><div class="locais">${botoesLocal(p.log?.local, 'Não vou')}</div>` + (viu(p) ? `<button class="tira" data-a="${p.log.quem?.length ? 'mudar' : 'quem'}"><span>${p.log.quem?.length ? 'Com ' + esc(p.log.quem.join(', ')) : 'Vais ver com alguém?'}</span><b>${p.log.quem?.length ? 'Mudar' : 'Dizer com quem'}</b></button>` : tira) + tiraPalpite(p);
-    if (comecou(p)) $('hPainel').innerHTML += tiraPalpite(p);
+    const l = p.log, q = l?.quem?.length ? 'com ' + juntos(l.quem) : '';
+    const r = comecou(p) ? ['registar', 'hoje', 'Como correu?', 'Resultado, nota e melhor em campo', 'Registar', 1]
+      : !l?.local ? ['mudar', 'estadio', 'Onde vais ver?', 'E com quem', 'Escolher', 1]
+      : ['mudar', l.local, { estadio: 'Vais ao estádio', casa: 'Vais ver no sofá', cafe: 'Vais ver no café', nao: 'Não vais ver este' }[l.local], l.local === 'nao' ? '' : q || 'Ainda sem companhia', 'Mudar', 0];
+    $('hPainel').innerHTML = `<div class="ida"><span class="ic${r[5] ? ' vz' : ''}">${icone(r[1])}</span><p><b>${r[2]}</b>${esc(r[3])}</p><button class="bt ${r[5] ? 'ouro' : 'suave'}" data-a="${r[0]}">${r[4]}</button></div>${tiraPalpite()}${falt}`;
   }
   const k = [$('hAdv').textContent, innerWidth, innerHeight].join();
   if (k !== ajuste && $('hAdv').clientWidth) { // O nome ocupa toda a largura que tiver, sem partir palavras
@@ -134,8 +138,8 @@ $('hPainel').onclick = async e => {
   const b = e.target.closest('button'); if (!b || !pronto) return;
   const a = b.dataset.a;
   if (a === 'monte') return abreMonte(); if (a === 'novo') return abreNovo();
-  if (a === 'grupo') { aba = 'palpites'; desenhaGrupo(); return mudaVista('grupo'); } if (a === 'registar') return abreFluxo(proximo.id); if (a === 'mudar') return abreFluxo(proximo.id); if (a === 'quem') return abreFluxo(proximo.id, 'quem'); if (a === 'palpite') return abrePalpite(proxCasa());
-  if (b.dataset.l) { poeLog(proximo.id, { ...proximo.log, local: b.dataset.l }, avisa); }
+  if (a === 'grupo') { aba = 'palpites'; desenhaGrupo(); return mudaVista('grupo'); } if (a === 'registar') return abreFluxo(proximo.id); if (a === 'mudar') return abreIda(proximo); if (a === 'palpite') return abrePalpite(proxCasa());
+
 };
 
 // ---------- Caminho dos jogos ----------
@@ -214,12 +218,12 @@ const porFechar = () => jogos().filter(j => esp[j.id] && esp[j.id].oficial == nu
 const textoConta = c => aberto(c) ? 'Palpites abertos, fecham daqui a' : 'Palpites abrem daqui a';
 const contador = c => `<strong class="pconta">${hms((aberto(c) ? fecho(c) : quando(c)) - new Date())}</strong>`;
 function tiraPalpite() {
-  if (!perfil) return ''; const c = proxCasa(), t = (b, a) => `<button class="tira" data-a="${a}"><span>${b[0]}</span><b>${b[1]}</b></button>`;
-  if (!perfil.grupo) return t([c ? `${textoConta(c)} ${contador(c)}` : 'Palpites de espectadores', 'Começar'], 'grupo');
-  if (espErro) return t(['Palpites de espectadores por ativar', 'Ver'], 'grupo');
-  if (!grupo || !c) return '';
-  if (!aberto(c)) return t([`${textoConta(c)} ${contador(c)}`, 'Ver'], 'grupo');
-  const m = meus[c.id]; return t([`${m == null ? 'Quantos estão no estádio?' : `O teu palpite: <strong>${mil(m)}</strong>.`} Fecha daqui a ${contador(c)}`, m == null ? 'Dar palpite' : 'Mudar'], 'palpite');
+  if (!perfil) return ''; const c = proxCasa();
+  if (perfil.grupo && espErro) return linhaP('grupo', 'grupo', 'Palpites por ativar', 'Ver');
+  if (!c || (perfil.grupo && !grupo)) return '';
+  if (!aberto(c)) return linhaP('grupo', 'grupo', 'Palpites abrem em', contador(c));
+  if (!perfil.grupo) return linhaP('grupo', 'grupo', 'Palpites fecham em', contador(c));
+  const m = meus[c.id]; return linhaP('palpite', 'grupo', m == null ? 'Dá o teu palpite<small>Quantos no estádio? Fecha em</small>' : `O teu palpite: ${mil(m)}<small>Podes mudar, fecha em</small>`, contador(c), m == null ? 'urge' : '');
 }
 const redesenha = () => { if (user && !document.querySelector('dialog[open]')) desenha(); };
 function ligaEsp() {
@@ -485,7 +489,7 @@ function abreFluxo(id, passo = 'onde') {
   const j = jogos().find(x => x.id === id); if (!j || !pronto) return;
   fx = { j, d: { quem: [], com: '', mvp: '', nota: null, ...structuredClone(j.log || {}), ...rascunhos.get(id) }, p: passo }; $('dFluxo').showModal(); passo_();
 }
-function abre(id) { const j = jogos().find(x => x.id === id); if (!j || !pronto) return; j.log?.local && j.gf != null ? abreBilhete(j) : abreFluxo(id); }
+function abre(id) { const j = jogos().find(x => x.id === id); if (!j || !pronto) return; j.log?.local && j.gf != null ? abreBilhete(j) : j.gf == null && !comecou(j) ? abreIda(j) : abreFluxo(id); }
 const nomes = () => [...new Set(Object.values(logs).flatMap(l => l.quem || []))];
 const lista = t => { const v = new Map(); t.split(',').map(x => x.trim()).filter(Boolean).forEach(x => { const k = x.toLocaleLowerCase('pt'); v.has(k) || v.set(k, x); }); return [...v.values()]; };
 function passo_(foco = true) {
@@ -548,6 +552,29 @@ async function guardaFluxo() {
 }
 $('fFluxo').onsubmit = e => { e.preventDefault(); const ps = passos(), i = ps.indexOf(fx.p); if (i < ps.length - 1) { fx.p = ps[i + 1]; passo_(); } else guardaFluxo(); };
 $('fJa').onclick = guardaFluxo;
+
+// ---------- Onde vou ver e com quem ----------
+let ida = null;
+function abreIda(j) {
+  if (!j || !pronto) return; const q = [...(j.log?.quem || [])]; ida = { j, local: j.log?.local || null, quem: q, nomes: lista([...q, ...nomes()].join(',')).slice(0, 16) };
+  $('iJogo').textContent = `${j.adv}, ${dia(j)}${j.hora ? ', ' + j.hora : ''}`; $('iErro').textContent = ''; $('iNovo').value = ''; desenhaIda(); $('dIda').showModal();
+}
+function desenhaIda() {
+  $('iLocais').innerHTML = botoesLocal(ida.local, 'Não vou'); $('iQuem').hidden = ida.local === 'nao';
+  $('iNomes').innerHTML = ida.nomes.map(n => `<button type="button" data-n="${esc(n)}" aria-pressed="${ida.quem.includes(n)}">${esc(n)}</button>`).join('');
+}
+$('iLocais').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { ida.local = b.dataset.l; $('iErro').textContent = ''; desenhaIda(); } };
+$('iNomes').onclick = e => { const n = e.target.closest('[data-n]')?.dataset.n; if (n) { ida.quem = ida.quem.includes(n) ? ida.quem.filter(x => x !== n) : [...ida.quem, n]; desenhaIda(); } };
+const juntaNome = () => {
+  for (const n of lista($('iNovo').value)) { const ha = ida.nomes.find(x => x.toLocaleLowerCase('pt') === n.toLocaleLowerCase('pt')) || n; if (!ida.nomes.includes(ha)) ida.nomes.push(ha); if (!ida.quem.includes(ha)) ida.quem.push(ha); }
+  $('iNovo').value = ''; desenhaIda();
+};
+$('iJunta').onclick = juntaNome; $('iNovo').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); juntaNome(); } }; $('iFecha').onclick = () => $('dIda').close();
+$('fIda').onsubmit = async e => {
+  e.preventDefault(); juntaNome(); const { j, local, quem } = ida; if (!local) return $('iErro').textContent = 'Escolhe onde vais ver.';
+  const d = { ...j.log, local, quem: local === 'nao' ? [] : quem }; $('iOk').disabled = true; const ok = await poeLog(j.id, d, t => $('iErro').textContent = t); $('iOk').disabled = false;
+  if (ok) { logs = { ...logs, [j.id]: d }; $('dIda').close(); desenha(); }
+};
 
 // ---------- Jogos antigos ----------
 let monte = null;

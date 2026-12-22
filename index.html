@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=9">
+<link rel="stylesheet" href="estilo.css?v=10">
 <script src="config.js"></script>
 </head>
 <body>
@@ -113,6 +113,16 @@
 <dialog id="dBilhete" aria-label="Bilhete do jogo"><div id="bCorpo" tabindex="-1" autofocus></div><p class="erro" id="bErro" role="alert"></p>
   <footer><button class="bt vazio" id="bApaga">Apagar</button><button class="bt vazio" id="bFecha">Fechar</button><button class="bt ouro" id="bEdita">Editar</button></footer></dialog>
 
+<!-- Onde e com quem, tudo no mesmo ecrã -->
+<dialog id="dIda" class="folha" aria-labelledby="iTit"><form id="fIda" novalidate>
+  <div><p id="iJogo"></p><h2 id="iTit" tabindex="-1" autofocus>Onde vais ver?</h2></div>
+  <div class="locais" id="iLocais"></div>
+  <div id="iQuem"><h3>Com quem?</h3><div class="chips" id="iNomes"></div>
+    <div class="junta"><input id="iNovo" maxlength="40" autocomplete="off" placeholder="Outra pessoa" aria-label="Nome de outra pessoa"><button type="button" class="bt vazio" id="iJunta">Juntar</button></div></div>
+  <p class="erro" id="iErro" role="alert"></p>
+  <footer><button type="button" class="bt vazio" id="iFecha">Fechar</button><button class="bt ouro" id="iOk">Guardar</button></footer>
+</form></dialog>
+
 <dialog id="dPalpite" class="folha" aria-labelledby="pTit"><form id="fPalpite" novalidate>
   <h2 id="pTit" tabindex="-1" autofocus></h2><p id="pTxt"></p>
   <label for="pNum">Espectadores<input id="pNum" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0"></label>
@@ -152,6 +162,6 @@
   <footer><button type="button" class="bt vazio" id="cFecha">Fechar</button><button class="bt ouro">Guardar</button></footer>
 </form></dialog>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

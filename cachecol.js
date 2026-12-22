@@ -33,35 +33,41 @@ function ponto(cor, w, h) {
   return c;
 }
 
-// Riscas largas verdes e brancas, como um cachecol de bancada
-function corPonto(j, x, r, total) { return r < total / 2 ? VERDE : CREME; }
-
-export function tricota(g, jogos, { x = 0, y = 0, w, h, cols, carreiras }) {
-  let cy = y;
-  for (const j of jogos) for (let r = 0; r < carreiras; r++, cy += h) for (let c = 0; c < cols; c++) {
-    const cor = corPonto(j, c, r, carreiras);
-    g.fillStyle = mistura(cor, '#000000', 0.5);
-    g.fillRect(x + c * w, cy, w + 0.5, h + 0.5);
-    g.drawImage(ponto(cor, w, h), x + c * w, cy - h * 0.25);
-  }
-  return cy;
-}
+// ---------- Modelos ----------
+// Cada modelo diz a cor de um ponto a partir da coluna e da carreira
+const COLS = 20, OURO = '#f4bb35', ESCURO = '#0b3b28';
+// Cabeça de leão, desenhada para esta app. Só metade: a outra é o espelho
+const LEAO = ['......#.##', '...#.#####', '..########', '.##oo#####', '.#oxoo####', '.##ooooo##', '####oooooo', '.###oooooo', '####oxxxoo', '###ooo#xoo', '####ooooox', '.###ooooox', '####oooooo', '###oooooxx', '####oo##xx', '.###o####x', '####o###xx', '.###oo#xx#', '..###oo###', '.#####oooo', '...#####oo', '..#.######', '.....#.###', '........##'];
+const pontoLeao = (x, r) => ({ '#': CREME, o: OURO, x: ESCURO }[LEAO[r]?.[x < 10 ? x : 19 - x]]);
+const ALGARISMOS = { 2: ['111', '001', '111', '100', '111'], 6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '010', '010'] };
+const algarismos = (txt, x, r) => { const d = x < 10 ? 0 : 1, k = x - 1 - d * 10, l = Math.floor(r / 4); return k >= 0 && k < 8 && l < 5 && ALGARISMOS[txt[d]][l][k < 3 ? 0 : k < 5 ? 1 : 2] === '1'; };
+export const MODELOS = {
+  riscas: (x, r) => Math.floor(r / 7) % 2 ? CREME : VERDE,
+  leao: (x, r) => { const k = r % 42; return k < 12 ? (Math.floor(k / 3) % 2 ? VERDE : CREME) : pontoLeao(x, k - 15) || VERDE; },
+  metades: (x, r) => { const k = Math.floor(r / 28) % 2, e = x < 10; if (x === 9 || x === 10) return OURO; return e === !k ? VERDE : CREME; },
+  leaoClaro: (x, r) => { const k = r % 56; if (k < 28) { const c = pontoLeao(x, k - 2), m = Math.min(x, 19 - x); return c === CREME && !(m > 4 && k > 10 && k < 21) ? VERDE : c || CREME; } return Math.floor((k - 28) / 7) % 2 ? CREME : VERDE; },
+  epoca: (x, r) => { const k = r % 84; if (k >= 4 && k < 24 && algarismos('26', x, k - 4)) return CREME; if (k >= 28 && k < 48 && algarismos('27', x, k - 28)) return CREME; if (k >= 54) return pontoLeao(x, k - 57) || (k < 56 || k > 81 ? CREME : VERDE); return VERDE; }
+};
 
 // Textura completa, com franjas transparentes no fim
-export function textura(jogos) {
-  const cols = 20, w = 16, carreiras = Math.max(5, Math.min(14, Math.round(165 / Math.max(1, jogos.length))));
-  const h = 12, franja = 150, c = document.createElement('canvas');
-  c.width = cols * w; c.height = jogos.length * carreiras * h + franja;
-  const g = c.getContext('2d'), fim = tricota(g, jogos, { w, h, cols, carreiras });
+// "razao" é a altura a dividir pela largura do cachecol, para o desenho não sair esticado
+const PERIODO = { riscas: 14, leao: 42, metades: 56, leaoClaro: 56, epoca: 84 }, REMATE = { leao: 12, epoca: 0 };
+export function textura(modelo, razao) {
+  const w = 16, h = 12, franja = 100, CARREIRAS = Math.round((razao * COLS * w - franja) / h), c = document.createElement('canvas'), fim = CARREIRAS * h;
+  const P = PERIODO[modelo], acerto = ((REMATE[modelo] || 0) - CARREIRAS % P + P) % P, cor = (x, r) => MODELOS[modelo](x, r + acerto);
+  c.width = COLS * w; c.height = fim + franja; const g = c.getContext('2d');
+  for (let r = 0; r < CARREIRAS; r++) for (let x = 0; x < COLS; x++) {
+    const k = cor(x, r); g.fillStyle = mistura(k, '#000000', 0.5); g.fillRect(x * w, r * h, w + 0.5, h + 0.5); g.drawImage(ponto(k, w, h), x * w, r * h - h * 0.25);
+  }
   for (let i = 0; i < 16; i++) {
-    const px = (i + 0.5) * c.width / 16, cor = i % 2 ? CREME : VERDE, comp = franja * (0.8 + 0.17 * Math.sin(i * 2.3));
+    const px = (i + 0.5) * c.width / 16, k = i % 2 ? CREME : VERDE, comp = franja * (0.8 + 0.17 * Math.sin(i * 2.3));
     for (const [d, t] of [[-4, 0.25], [0, 0], [4, 0.18]]) {
-      g.strokeStyle = mistura(cor, '#000000', t); g.lineWidth = 5; g.lineCap = 'round';
+      g.strokeStyle = mistura(k, '#000000', t); g.lineWidth = 5; g.lineCap = 'round';
       g.beginPath(); g.moveTo(px + d, fim - 4); g.quadraticCurveTo(px + d * 2.2, fim + comp * 0.5, px + d * 1.4, fim + comp); g.stroke();
     }
-    g.fillStyle = mistura(cor, '#000000', 0.12); g.beginPath(); g.ellipse(px, fim + 10, 8, 9, 0, 0, 7); g.fill();
+    g.fillStyle = mistura(k, '#000000', 0.12); g.beginPath(); g.ellipse(px, fim + 10, 8, 9, 0, 0, 7); g.fill();
   }
-  return { tela: c, porJogo: carreiras * h, alto: c.height };
+  return { tela: c, alto: c.height };
 }
 
 const VS = `attribute vec3 p;attribute vec2 uv;attribute vec3 n;uniform vec2 tela;uniform vec2 desl;varying vec2 t;varying vec3 nn;
@@ -75,15 +81,15 @@ vec3 k=c.rgb*luz*(1.+b*.55)+b*vec3(.10,.09,.02)*c.a;gl_FragColor=vec4(k,c.a);}`;
 const NX = 9, NY = 46, PASSO = 1 / 120;
 
 export class Cachecol {
-  constructor(tela, { medidas, aoPassar, aoTocar }) {
-    Object.assign(this, { tela, medidas, aoPassar, aoTocar, jogos: [], banda: [0, 0, 0], alvo: 0, ativo: false, resto: 0, t: 0 });
+  constructor(tela, { medidas }) {
+    Object.assign(this, { tela, medidas, banda: [0, 0, 0], alvo: 0, ativo: false, resto: 0, t: 0 });
     this.parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.gl = tela.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
     if (this.gl) this.prepara();
     new ResizeObserver(() => this.mede()).observe(tela);
     document.addEventListener('visibilitychange', () => this.ciclo());
     tela.addEventListener('webglcontextlost', e => e.preventDefault());
-    tela.addEventListener('webglcontextrestored', () => { this.prepara(); this.poe(this.jogos, true); });
+    tela.addEventListener('webglcontextrestored', () => { this.prepara(); this.poe(this.k, true); });
     this.liga();
   }
   prepara() {
@@ -99,16 +105,17 @@ export class Cachecol {
     this.n = ix.length; g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), g.STATIC_DRAW);
     this.tx = g.createTexture(); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
   }
-  poe(jogos, forca) {
-    const k = JSON.stringify(jogos.map(j => [j.id, j.res, j.local]));
-    if (!jogos.length || (k === this.k && !forca)) return;
-    this.k = k; this.jogos = jogos; this.tex = textura(jogos);
-    if (!this.gl) return;
+  poe(modelo, forca) {
+    if (modelo === this.k && !forca) return;
+    this.k = modelo; this.raz = this.m ? this.m.comp / this.m.larg : 0;
+    if (!this.raz) return this.mede();
+    this.tex = textura(modelo, this.raz);
+    if (!this.gl) return this.plano();
     const g = this.gl; g.bindTexture(g.TEXTURE_2D, this.tx);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, this.tex.tela);
     for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
-    this.mede();
+    this.desenha();
   }
   mede() {
     const w = this.tela.clientWidth, h = this.tela.clientHeight;
@@ -127,6 +134,7 @@ export class Cachecol {
       this.Q.set(this.P);
       for (let k = 0; k < 150; k++) this.passo();
     }
+    if (this.k && Math.abs(this.raz - this.m.comp / this.m.larg) > 0.02) this.poe(this.k, true);
     if (this.gl) this.desenha(); else this.plano();
     this.ciclo();
   }
@@ -191,33 +199,26 @@ export class Cachecol {
     };
     this.r = requestAnimationFrame(f);
   }
-  faixa(i) { const h = this.tex.porJogo / this.tex.alto; this.banda[0] = i * h; this.banda[1] = (i + 1) * h; }
-  acende(id) {
-    const i = this.jogos.findIndex(j => j.id === id); if (i < 0 || !this.P) return;
-    this.faixa(i); this.banda[2] = 2.2; this.alvo = 0; this.empurra(3);
-  }
+
   empurra(f) { if (!this.P || this.parado) return; for (let i = NX; i < NX * NY; i++) this.Q[i * 3] += f * ((i / NX | 0) / NY) * 0.5; }
   perto(e) {
     if (!this.P || !this.tex) return null;
     const r = this.tela.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let m = 1e9, i = 0;
     for (let k = 0; k < NX * NY; k++) { const s = 1 + this.P[k * 3 + 2] / 1100, d = Math.hypot((this.P[k * 3] - this.W / 2) * s + this.W / 2 - x, (this.P[k * 3 + 1] - this.H / 2) * s + this.H / 2 - y); if (d < m) { m = d; i = k; } }
-    if (m > Math.max(this.dx, this.dy) * 1.3) return null;
-    const ly = (i / NX | 0), v = (ly + (y - ((this.P[i * 3 + 1] - this.H / 2) + this.H / 2)) / this.dy) / (NY - 1);
-    const n = Math.floor(v * this.tex.alto / this.tex.porJogo);
-    return { i, x, y, n: n >= 0 && n < this.jogos.length ? n : -1 };
+    if (m > Math.max(36, this.dx, this.dy)) return null; // Folga para o dedo
+    return { i, x, y };
   }
   liga() {
     const c = this.tela; let ini = null;
     const passa = e => {
       const p = this.perto(e);
-      if (p && p.n >= 0) { this.faixa(p.n); this.alvo = 1; } else this.alvo = 0;
       c.style.cursor = p ? (this.mao ? 'grabbing' : 'grab') : '';
-      this.aoPassar?.(p && p.n >= 0 ? this.jogos[p.n].id : null, p); return p;
+      return p;
     };
-    const larga = () => { this.mao = null; ini = null; this.alvo = 0; this.aoPassar?.(null); };
+    const larga = () => { this.mao = null; ini = null; };
     c.addEventListener('pointerdown', e => { const p = passa(e); if (!p || !this.gl) return; ini = { ...p, cx: e.clientX, cy: e.clientY }; if (p.i >= NX) this.mao = { i: p.i, x: p.x, y: p.y }; c.setPointerCapture(e.pointerId); });
     c.addEventListener('pointermove', e => { if (this.mao) { const r = c.getBoundingClientRect(); this.mao.x = e.clientX - r.left; this.mao.y = e.clientY - r.top; } passa(e); });
-    c.addEventListener('pointerup', e => { const toque = ini && Math.hypot(e.clientX - ini.cx, e.clientY - ini.cy) < 8, n = ini?.n; larga(); if (toque && n >= 0) this.aoTocar?.(this.jogos[n].id); });
+    c.addEventListener('pointerup', e => { const toque = ini && Math.hypot(e.clientX - ini.cx, e.clientY - ini.cy) < 8; larga(); if (toque) this.empurra(3); });
     c.addEventListener('pointercancel', larga); c.addEventListener('pointerleave', () => { if (!this.mao) larga(); });
   }
 }

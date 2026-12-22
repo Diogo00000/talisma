@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=10';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=10';
+import { Cachecol, textura } from './cachecol.js?v=11';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=11';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -46,7 +46,6 @@ const malha = j => ({ id: j.id, res: letra(j), local: j.log?.local || null });
 // Resultado pela ordem em que se lê no marcador: equipa da casa primeiro
 const marcador = j => j.onde === 'fora' ? `${+j.ga}-${+j.gf}` : `${+j.gf}-${+j.ga}`;
 
-const CORES = { v: '#23ad68', e: '#dfe9e2', d: '#14201b' };
 
 // ---------- Gravar ----------
 const ocupado = new Set();
@@ -74,15 +73,16 @@ const avisa = (t, fica) => { $('aviso').textContent = t; $('aviso').hidden = !t;
 
 // ---------- Cachecol ----------
 const capa = new Cachecol($('telaEntrada'), { medidas: (w, h) => w < 900 ? { x: w * 0.73, larg: w * 0.38, comp: h * 0.57 } : { x: w * 0.72, larg: Math.min(330, w * 0.22), comp: h * 0.92 } });
-const RISCAS = Array.from({ length: 13 }, (_, i) => ({ id: i }));
-capa.poe(RISCAS);
+capa.poe('leao');
 
 // ---------- Vistas ----------
+// A entrada, o Hoje e os Palpites são ecrãs fixos; só a Época e a Estatística deslizam
+const prende = () => document.body.classList.toggle('fixo', !user || vista === 'hoje' || vista === 'grupo');
 function mudaVista(v) {
   const f = () => {
     vista = v; for (const x of ['hoje', 'epoca', 'sorte', 'grupo']) $('v-' + x).hidden = x !== v;
     document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    fechaBalao(); scrollTo(0, 0); if (v === 'hoje' && user) { desenhaHoje(jogos()); vaiAoProximo(); }
+    prende(); fechaBalao(); scrollTo(0, 0); if (v === 'hoje' && user) { desenhaHoje(jogos()); vaiAoProximo(); }
   };
   document.startViewTransition && v !== vista ? document.startViewTransition(f) : f();
 }
@@ -307,18 +307,21 @@ function pontos() {
   const l = Object.entries(t).filter(([u, p]) => p || membros.some(m => m.id === u)).map(([u, p]) => ({ u, p })).sort((a, b) => b.p - a.p || nomeDe(a.u).localeCompare(nomeDe(b.u), 'pt'));
   l.forEach((x, i) => x.lugar = i && l[i - 1].p === x.p ? l[i - 1].lugar : i + 1); return l;
 }
+const quandoTxt = c => `${c.data === hojeStr() ? 'Hoje' : dia(c, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, x => x.toUpperCase())}, ${c.hora}`;
+const historico = () => jogos().filter(j => esp[j.id]?.oficial != null).reverse();
+// Tudo num ecrã: o jogo que conta, a classificação e o acesso aos jogos anteriores
 function palpitesHtml() {
   if (espErro) return `<p class="intro">${esc(espErro)}</p>`;
-  const js = jogos(), p = proxCasa(), l = pontos(), nome = u => nomeDe(u, Object.values(esp).find(x => x.votos?.[u])?.votos[u].nome);
-  const m = p && meus[p.id], ja = p ? (esp[p.id]?.ja || []) : [], hist = js.filter(j => esp[j.id]?.oficial != null).reverse();
-  const ab = p && aberto(p), palp = ja.length ? `<p class="fino">Já palpitaram: ${esc(ja.map(u => nomeDe(u)).join(', '))}</p>` : '';
-  return `<p class="intro">Só nos jogos em casa e durante o jogo. Quem ficar mais perto do número oficial ganha 1 ponto.</p>
-    ${porFechar().map(j => `<div class="palpite"><div><h3>${esc(j.adv)}</h3><p>Os palpites fecharam. O ponto é dado sozinho quando sair o número oficial.</p></div><button class="lig" data-of="${esc(j.id)}">Escrever eu o número</button></div>`).join('')}
-    ${!p ? '<div class="palpite"><p>Ainda não há outro jogo em casa marcado.</p></div>' : `<div class="palpite"><div><p>${ab ? 'Palpites abertos, fecham daqui a' : 'Os palpites abrem daqui a'}</p><span class="n pconta"></span><h3>${esc(p.adv)}</h3><p>${esc(p.data === hojeStr() ? 'Hoje' : dia(p, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${esc(p.hora)}, em casa</p>${m != null ? `<p>O teu palpite: <b class="meu">${mil(m)}</b></p>` : ''}${ab ? palp : ''}</div>${ab ? `<button class="bt ${m != null ? 'vazio' : 'ouro'}" data-pa="${esc(p.id)}">${m != null ? 'Mudar palpite' : 'Dar palpite'}</button>` : ''}</div>`}
-    ${l.map(x => `<div class="pos${x.u === user.uid ? ' eu' : ''}${x.lugar === 1 && x.p ? ' lider' : ''}"><span class="n">${x.lugar}</span><div><h3>${esc(nome(x.u))}</h3></div><span class="n p">${x.p}<small>${x.p === 1 ? 'ponto' : 'pontos'}</small></span></div>`).join('')}
-    <button class="lig" id="gPontos">Já tínhamos pontos de antes</button>
-    ${hist.length ? `<h3 style="margin:34px 0 14px">Jogos anteriores</h3>${hist.map(j => `<div class="bloco"><p class="topo"><b>${esc(j.adv)}, ${esc(dia(j))}</b><button class="lig" data-of="${esc(j.id)}" aria-label="Corrigir o número de espectadores">${mil(esp[j.id].oficial)} espectadores</button></p>${votosHtml(esp[j.id].votos || {}, esp[j.id].oficial, vencedores(esp[j.id]))}</div>`).join('')}` : ''}`;
+  const p = proxCasa(), l = pontos(), nome = u => nomeDe(u, Object.values(esp).find(x => x.votos?.[u])?.votos[u].nome), m = p && meus[p.id], ja = p ? esp[p.id]?.ja || [] : [], ab = p && aberto(p), h = historico().length;
+  return `${porFechar().slice(-1).map(j => `<div class="espera"><p><b>${esc(j.adv)}</b>À espera do número oficial</p><button class="bt suave" data-of="${esc(j.id)}">Escrever eu</button></div>`).join('')}
+    <div class="palpite">${!p ? '<p>Ainda não há outro jogo em casa marcado.</p>' : `<p>${textoConta(p)}</p><span class="n pconta"></span><h3>${esc(p.adv)}</h3><p>${esc(quandoTxt(p))}</p>${m != null ? `<p>O teu palpite: <b class="meu">${mil(m)}</b></p>` : ''}${ab && ja.length ? `<p class="fino">Já palpitaram: ${esc(ja.map(u => nomeDe(u)).join(', '))}</p>` : ''}${ab ? `<button class="bt ${m != null ? 'suave' : 'ouro'}" data-pa="${esc(p.id)}">${m != null ? 'Mudar palpite' : 'Dar palpite'}</button>` : ''}`}</div>
+    <div class="rank">${l.map(x => `<div class="pos${x.u === user.uid ? ' eu' : ''}${x.lugar === 1 && x.p ? ' lider' : ''}"><span class="n">${l[0].p ? x.lugar : ''}</span><div><h3>${esc(nome(x.u))}</h3></div><span class="n p">${x.p}<small>${x.p === 1 ? 'ponto' : 'pontos'}</small></span></div>`).join('')}</div>
+    ${h ? linhaP('hist', 'epoca', 'Jogos anteriores', h) : ''}`;
 }
+function abreHist() {
+  $('hiLista').innerHTML = historico().map(j => `<div class="bloco"><p class="topo"><b>${esc(j.adv)}, ${esc(dia(j))}</b><button class="lig" data-of="${esc(j.id)}" aria-label="Corrigir o número de espectadores">${mil(esp[j.id].oficial)} espectadores</button></p>${votosHtml(esp[j.id].votos || {}, esp[j.id].oficial, vencedores(esp[j.id]))}</div>`).join(''); $('dHist').showModal();
+}
+$('hiLista').onclick = e => { const id = e.target.closest('[data-of]')?.dataset.of; if (id) { $('dHist').close(); abrePalpite(jogos().find(j => j.id === id), true); } };
 function abrePontos() {
   $('ptErro').textContent = ''; $('ptLista').innerHTML = membros.map(m => `<label for="pt-${esc(m.id)}">${esc(m.nome)}<input id="pt-${esc(m.id)}" data-u="${esc(m.id)}" inputmode="numeric" maxlength="3" value="${+(esp.inicio?.iniciais?.[m.id] || 0)}"></label>`).join(''); $('dPontos').showModal();
 }
@@ -347,83 +350,96 @@ function desenhaEpoca(js) {
 }
 $('v-epoca').onclick = e => { const b = e.target.closest('button'); if (!b || !pronto) return; if (b.dataset.a === 'monte') abreMonte(); else if (b.dataset.a === 'novo') abreNovo(); else if (b.dataset.id) abre(b.dataset.id); };
 
-// O veredicto escolhe a comparação que os registos permitem
-function veredicto(js) {
-  const f = js.filter(j => j.gf != null && j.log?.local), S = f.filter(viu), N = f.filter(j => !viu(j)), E = S.filter(j => j.log.local === 'estadio'), C = S.filter(j => j.log.local === 'casa');
-  let a, b, na, nb, t;
-  if (S.length >= 3 && N.length >= 3) { [a, b, na, nb] = [S, N, 'Quando vês', 'Quando não vês']; t = ['És um talismã', 'Dás azar', 'Nem sorte nem azar']; }
-  else if (E.length >= 3 && C.length >= 3) { [a, b, na, nb] = [E, C, 'No estádio', 'No sofá']; t = ['Fazes falta no estádio', 'Deixa-te estar no sofá', 'Estádio ou sofá, vai dar ao mesmo']; }
-  else return { S };
-  const x = conta(a), y = conta(b), d = x.p - y.p;
-  return { S, a, b, na, nb, x, y, d, t: d >= 10 ? t[0] : d <= -10 ? t[1] : t[2] };
-}
-const quadrados = l => `<div class="quad">${l.map((j, i) => `<i style="--i:${i};background:${CORES[letra(j)]};color:${letra(j) === 'e' ? '#04241a' : '#fff'}" title="${esc(j.adv)} ${marcador(j)}">${{ v: 'V', e: 'E', d: 'D' }[letra(j)]}</i>`).join('')}</div>`;
-let assSorte = '';
+// ---------- Estatística ----------
+const LETRA = { v: 'V', e: 'E', d: 'D' };
+const placar = j => `${j.adv} ${marcador(j)}`;
+const media = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0;
+let filtro = 'vi', assSorte = '';
+const carta_ = (t, corpo, sub = '') => `<section class="ct"><h3>${t}</h3>${sub ? `<p class="sb">${sub}</p>` : ''}${corpo}</section>`;
+// Barras de percentagem de vitórias, sempre na mesma escala de 0 a 100
+const barras = l => `<div class="brs">${l.map(([t, c]) => `<div><p><b>${esc(t)}</b><span>${c.v} de ${c.n}</span><strong>${c.p}%</strong></p><div class="tr"><i style="width:${c.p}%"></i></div></div>`).join('')}</div>`;
+const serie = (l, f) => { let m = 0, a = 0; for (const j of l) { a = f(letra(j)) ? a + 1 : 0; m = Math.max(m, a); } return [m, a]; };
 function desenhaSorte(js) {
-  const v = veredicto(js), S = v.S, ass = JSON.stringify(js.map(j => [j.id, j.gf, j.ga, j.log])) + pronto; if (ass === assSorte) return; assSorte = ass;
-  if (!v.t) {
-    $('v-sorte').innerHTML = `<h2>Ainda não há veredicto</h2><p class="intro">Preciso de 3 jogos vistos e 3 não vistos. Se nunca falhas um, comparo o estádio com o sofá: 3 de cada.</p>${porRegistar(js).length ? '<button class="bt ouro" data-a="monte">Registar jogos antigos</button>' : ''}`; return;
+  const ass = JSON.stringify(js.map(j => [j.id, j.gf, j.ga, j.log])) + pronto + filtro; if (ass === assSorte) return; assSorte = ass;
+  const T = js.filter(j => j.gf != null), S = T.filter(viu), l = filtro === 'vi' ? S : T, falta = porRegistar(js).length;
+  const cab = `<div class="cab"><h2>Estatística</h2><div class="seg flt">${[['vi', 'Os que vi'], ['todos', 'Todos']].map(([k, t]) => `<button data-f="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div></div>`;
+  if (!l.length) { $('v-sorte').innerHTML = `${cab}<div class="papel"><section class="ct"><h3>Ainda não registaste jogos</h3><p class="sb">Diz onde viste cada jogo e as tuas estatísticas aparecem aqui. São 23 toques, menos de um minuto.</p>${falta ? '<button class="bt ouro" data-a="monte">Registar jogos</button>' : ''}</section></div>`.replace('23 toques', falta + (falta === 1 ? ' toque' : ' toques')); return; }
+  const c = conta(l), e = l.filter(j => letra(j) === 'e').length, d = c.n - c.v - e, gm = l.reduce((s, j) => s + j.gf, 0), gs = l.reduce((s, j) => s + j.ga, 0);
+  const res = [['v', c.v, 'vitória', 'vitórias'], ['e', e, 'empate', 'empates'], ['d', d, 'derrota', 'derrotas']];
+  const cards = [`<section class="ct lg2"><div class="tres"><div><b>${c.n}</b><span>${c.n === 1 ? 'jogo' : 'jogos'}</span></div><div><b>${c.p}%</b><span>vitórias</span></div><div><b>${gm}</b><span>golos</span></div></div>
+    <div class="pilha" role="img" aria-label="${res.map(r => r[1] + ' ' + r[3]).join(', ')}">${res.filter(r => r[1]).map(r => `<i class="${r[0]}" style="flex:${r[1]}"></i>`).join('')}</div><p class="lgd">${res.map(r => `<span><i class="${r[0]}"></i><b>${r[1]}</b> ${r[1] === 1 ? r[2] : r[3]}</span>`).join('')}</p></section>`];
+  cards.push(carta_('Últimos jogos', `<div class="fm">${l.slice(-8).map(j => `<button class="${letra(j)}" data-id="${esc(j.id)}" aria-label="${esc(placar(j))}">${LETRA[letra(j)]}</button>`).join('')}</div>`, 'O mais recente está à direita.'));
+  const mx = Math.max(3, ...l.map(j => Math.max(j.gf, j.ga)));
+  cards.push(carta_('Golos por jogo', `<div class="dois"><p><i class="v"></i><b>${num(gm / c.n)}</b> marcados</p><p><i class="d"></i><b>${num(gs / c.n)}</b> sofridos</p></div>
+    <div class="gls">${l.map(j => `<button data-g="${esc(j.id)}" aria-label="${esc(placar(j))}"><span><i class="v" style="height:${100 * j.gf / mx}%"></i></span><span><i class="d" style="height:${100 * j.ga / mx}%"></i></span></button>`).join('')}</div><p class="lei" id="gLei" aria-live="polite">Toca numa coluna para ver o jogo.</p>`));
+  if (filtro === 'vi') { const o = ['estadio', 'casa', 'cafe'].map(k => [LOCAIS[k], conta(S.filter(j => j.log.local === k))]).filter(x => x[1].n); cards.push(carta_('Vitórias por sítio', barras(o), 'Onde estavas quando o Sporting ganhou.')); }
+  cards.push(carta_('Em casa e fora', barras([['casa', 'Em casa'], ['fora', 'Fora'], ['neutro', 'Campo neutro']].map(([k, t]) => [t, conta(l.filter(j => j.onde === k))]).filter(x => x[1].n))));
+  const cs = [...new Set(l.map(j => j.comp))].map(k => { const x = l.filter(j => j.comp === k), y = conta(x), z = x.filter(j => letra(j) === 'e').length; return [k, y.n, y.v, z, y.n - y.v - z]; }).sort((a, b) => b[1] - a[1]);
+  cards.push(carta_('Por competição', `<table><thead><tr><th scope="col">Competição</th>${[['J', 'Jogos'], ['V', 'Vitórias'], ['E', 'Empates'], ['D', 'Derrotas']].map(([a, b]) => `<th scope="col"><abbr title="${b}">${a}</abbr></th>`).join('')}</tr></thead><tbody>${cs.map(r => `<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).map(n => `<td>${n}</td>`).join('')}</tr>`).join('')}</tbody></table>`));
+  if (filtro === 'vi') {
+    const g = {}; S.forEach(j => (j.log.quem || []).forEach(q => { const k = q.toLocaleLowerCase('pt'); (g[k] ??= { t: q, l: [] }).l.push(j); }));
+    const p = Object.values(g).map(x => [x.t, conta(x.l)]).sort((a, b) => b[1].n - a[1].n || b[1].p - a[1].p).slice(0, 6);
+    cards.push(carta_('Com quem vês', p.length ? barras(p) : '<p class="sb">Junta a companhia a um jogo, na Época, e ela aparece aqui.</p>', p.length ? 'Percentagem de vitórias com cada pessoa.' : ''));
+    const R = S.filter(j => j.log.nota);
+    if (R.length) cards.push(carta_('As tuas notas', `<div class="nts">${R.slice(-12).map(j => `<button data-id="${esc(j.id)}" aria-label="${esc(placar(j))}, nota ${+j.log.nota}"><b>${+j.log.nota}</b><i class="${letra(j)}" style="height:${+j.log.nota * 9}px"></i></button>`).join('')}</div>`, `Média de ${num(media(R.map(j => j.log.nota)))} em ${plural(R.length)}. A cor é a do resultado.`));
   }
-  const lado = (t, c, l) => `<div class="lado"><p>${t}</p><span class="n">${c.p}%</span><p>${c.v} vitórias em ${plural(c.n)}</p>${quadrados(l)}</div>`;
-  const g = {}; S.forEach(j => (j.log.quem || []).forEach(q => { const k = q.toLocaleLowerCase('pt'); (g[k] ??= { t: q, l: [] }).l.push(j); }));
-  const gente = Object.values(g).map(x => ({ t: x.t, ...conta(x.l) })).sort((a, b) => b.n - a.n || b.p - a.p);
-  let seq = 0; for (const j of [...S].reverse()) { if (letra(j) === 'd') break; seq++; }
-  const golos = S.reduce((s, j) => s + j.gf, 0), melhor = [...S].sort((a, b) => (b.gf - b.ga) - (a.gf - a.ga))[0], R = S.filter(j => j.log.nota), mvp = {};
-  S.forEach(j => j.log.mvp && (mvp[j.log.mvp] = (mvp[j.log.mvp] || 0) + 1)); const m = Object.entries(mvp).sort((a, b) => b[1] - a[1])[0];
-  const factos = [[golos, 'golos do Sporting que viste'], [seq, seq === 1 ? 'jogo seguido sem perder contigo a ver' : 'jogos seguidos sem perder contigo a ver'], [marcador(melhor), `a maior vitória que viste (${esc(melhor.adv)})`], m ? [esc(m[0]), `o teu melhor em campo, ${m[1]} ${m[1] === 1 ? 'vez' : 'vezes'}`] : [num(golos / S.length), 'golos do Sporting por jogo, contigo a ver']];
-  $('v-sorte').innerHTML = `<h2>${v.t}</h2><p class="intro">${v.d ? `O Sporting ganha ${Math.abs(v.d)} ${Math.abs(v.d) === 1 ? 'ponto percentual' : 'pontos percentuais'} ${v.d > 0 ? 'mais' : 'menos'} ${v.na[0].toLowerCase() + v.na.slice(1)}.` : 'A percentagem de vitórias é exatamente a mesma.'} É superstição, não é ciência.</p>
-    <div class="lados">${lado(v.na, v.x, v.a)}${lado(v.nb, v.y, v.b)}</div>
-    <button class="bt ouro" data-a="partilha" style="margin-bottom:44px">Partilhar o veredicto</button>
-    <div class="bloco"><div class="fact">${factos.map(([n, t]) => `<div><span class="n">${n}</span><p>${t}</p></div>`).join('')}</div></div>
-    <div class="bloco"><h3>Com quem dá mais sorte</h3>${gente.length ? `<div class="gente">${gente.map(x => `<div><p>${esc(x.t)}<span>${x.v} vitórias em ${plural(x.n)}</span></p><div class="fio"><i style="width:${x.p}%"></i></div></div>`).join('')}</div>` : '<p class="intro">Diz com quem viste cada jogo e descobre quem dá azar. Toca num jogo da Época para o editar.</p>'}</div>
-    <div class="bloco"><h3>As tuas notas</h3>${R.length ? `<p class="intro" style="margin-bottom:0">Média de ${num(R.reduce((s, j) => s + j.log.nota, 0) / R.length)} em ${plural(R.length)}. Toca numa coluna para abrir o jogo.</p><div class="notas">${R.map(j => `<button data-id="${esc(j.id)}" aria-label="${esc(j.adv)}, nota ${+j.log.nota}">${+j.log.nota}<i style="height:${+j.log.nota * 15}px;background:${CORES[letra(j)]}"></i></button>`).join('')}</div>` : '<p class="intro">Dá nota a um jogo e ele aparece aqui.</p>'}</div>`;
+  const dif = [...l].sort((a, b) => (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf), mv = dif[0], pd = dif.at(-1), [sp, spa] = serie(l, x => x !== 'd'), [sv] = serie(l, x => x === 'v'), m = {};
+  S.forEach(j => j.log.mvp && (m[j.log.mvp] = (m[j.log.mvp] || 0) + 1)); const mm = Object.entries(m).sort((a, b) => b[1] - a[1])[0];
+  const rec = [letra(mv) === 'v' && ['Maior vitória', placar(mv), mv.id], letra(pd) === 'd' && ['Pior derrota', placar(pd), pd.id], ['Vitórias seguidas', sv], ['Maior série sem perder', sp], ['Série atual sem perder', spa], ['Sem sofrer golos', plural(l.filter(j => !j.ga).length)], filtro === 'vi' && mm && ['O teu melhor em campo', `${mm[0]} (${mm[1]})`]].filter(Boolean);
+  cards.push(carta_('Recordes', `<dl>${rec.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`));
+  $('v-sorte').innerHTML = `${cab}<div class="papel">${cards.join('')}<button class="bt escuro" data-a="partilha">Partilhar a minha época</button></div>`;
 }
-$('v-sorte').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'monte') abreMonte(); else if (b.dataset.a === 'partilha') partilha(b); else if (b.dataset.id) abre(b.dataset.id); };
+$('v-sorte').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const { a, f, g, id } = b.dataset;
+  if (f) { filtro = f; desenhaSorte(jogos()); } else if (a === 'monte') abreMonte(); else if (a === 'partilha') partilha(b); else if (id) abre(id);
+  else if (g) { const j = jogos().find(x => x.id === g); $('v-sorte').querySelectorAll('.gls .on').forEach(x => x.classList.remove('on')); b.classList.add('on'); $('gLei').innerHTML = `<b>${esc(placar(j))}</b>, ${esc(dia(j))}`; }
+};
 
-// Cartão para partilhar, desenhado com o cachecol da própria pessoa
+// Cartão para partilhar, com o cachecol da entrada
 async function cartao() {
-  const js = jogos(), v = veredicto(js), c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, g = c.getContext('2d');
+  const l = jogos().filter(j => j.gf != null && (filtro === 'todos' || viu(j))), x = conta(l), c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, g = c.getContext('2d');
   await Promise.all(['900 100px "Sofia Sans Extra Condensed"', '700 40px "Sofia Sans"'].map(f => document.fonts.load(f)));
-  const gr = g.createRadialGradient(900, 0, 50, 700, 300, 1300); gr.addColorStop(0, '#11815a'); gr.addColorStop(1, '#00382a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  const t = textura(RISCAS).tela;
-  g.save(); g.translate(880, -90); g.rotate(0.09); g.shadowColor = '#0009'; g.shadowBlur = 40; g.shadowOffsetX = 24; g.shadowOffsetY = 24; g.drawImage(t, -150, 0, 300, 1420); g.restore();
-  g.fillStyle = '#eef4ee'; g.font = '900 150px "Sofia Sans Extra Condensed"';
-  let l = '', y = 230; for (const p of v.t.split(' ')) { if (l && g.measureText(l + ' ' + p).width > 600) { g.fillText(l, 70, y); y += 132; l = p; } else l = l ? l + ' ' + p : p; } g.fillText(l, 70, y);
-  let q = Math.max(y + 190, 800);
-  for (const [n, x] of [[v.na, v.x], [v.nb, v.y]]) { g.font = '700 38px "Sofia Sans"'; g.fillStyle = '#eef4ee'; g.fillText(n, 74, q - 130); g.font = '900 170px "Sofia Sans Extra Condensed"'; g.fillStyle = '#ffca3a'; g.fillText(x.p + '%', 70, q); g.font = '400 34px "Sofia Sans"'; g.fillStyle = '#cfe9dc'; g.fillText(`${x.v} vitórias`, 350, q - 48); g.fillText(`em ${plural(x.n)}`, 350, q - 6); q += 250; }
-  g.font = '900 64px "Sofia Sans Extra Condensed"'; g.fillStyle = '#eef4ee'; g.fillText('Talismã', 70, 1285);
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a6b48'); gr.addColorStop(1, '#00302a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(880, -90); g.rotate(0.09); g.shadowColor = '#0009'; g.shadowBlur = 40; g.shadowOffsetX = 24; g.shadowOffsetY = 24; g.drawImage(textura('leao', 1420 / 300).tela, -150, 0, 300, 1420); g.restore();
+  g.fillStyle = '#eef4ee'; g.font = '900 150px "Sofia Sans Extra Condensed"'; g.fillText('A minha', 70, 220); g.fillText('época', 70, 352);
+  [[x.n, filtro === 'vi' ? 'jogos vistos' : 'jogos'], [x.p + '%', 'de vitórias'], [l.reduce((s, j) => s + j.gf, 0), 'golos do Sporting']].forEach(([n, t], i) => { const y = 620 + i * 230; g.font = '900 190px "Sofia Sans Extra Condensed"'; g.fillStyle = '#ffca3a'; g.fillText(n, 66, y); g.font = '700 40px "Sofia Sans"'; g.fillStyle = '#eef4ee'; g.fillText(t, 72, y + 54); });
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 let blob = null;
 async function partilha(b) {
   try {
     blob = blob?.k === assSorte ? blob : { k: assSorte, b: await cartao() };
-    const f = new File([blob.b], 'talisma.png', { type: 'image/png' });
+    const f = new File([blob.b], 'epoca.png', { type: 'image/png' });
     if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] });
-    const a = document.createElement('a'), u = URL.createObjectURL(blob.b); a.href = u; a.download = 'talisma.png'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); avisa('Imagem guardada nas transferências.');
+    const a = document.createElement('a'), u = URL.createObjectURL(blob.b); a.href = u; a.download = 'epoca.png'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); avisa('Imagem guardada nas transferências.');
   } catch (e) { if (e.name === 'NotAllowedError') b.textContent = 'Imagem pronta, toca para partilhar'; else if (e.name !== 'AbortError') { console.error(e); avisa('Não consegui criar a imagem.'); } }
 }
 
 // ---------- Grupo ----------
-let erroGrupo = '', convite = '', aba = 'palpites';
-$('v-grupo').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const j = jogos().find(x => x.id === (b.dataset.pa || b.dataset.of)); if (b.dataset.aba) { aba = b.dataset.aba; desenhaGrupo(); } else if (j) abrePalpite(j, !!b.dataset.of); else if (b.id === 'gPontos') abrePontos(); });
-const erroG = t => { erroGrupo = t; const e = $('gErro'); if (e) e.textContent = t; };
+let convite = '', aba = 'palpites';
+const erroG = t => { $('gErro').textContent = $('ogErro').textContent = t; if (t && !document.querySelector('dialog[open]')) avisa(t); };
+document.querySelectorAll('[data-fecha]').forEach(b => b.onclick = () => b.closest('dialog').close());
+function abreEntraG(novo) { erroG(''); $('egTit').textContent = novo ? 'Criar um grupo' : 'Entrar num grupo'; $('fCria').hidden = !novo; $('fJunta').hidden = novo; $('gCod').value = convite; $('dEntraG').showModal(); }
+function abreOpG() { erroG(''); $('ogTit').textContent = grupo?.nome || 'O teu grupo'; $('gCodigo').textContent = perfil.grupo; $('gSai').textContent = 'Sair do grupo'; $('gSai').dataset.c = ''; $('dOpG').showModal(); }
+$('v-grupo').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const { a, aba: ab, pa, of } = b.dataset, j = jogos().find(x => x.id === (pa || of));
+  if (ab) { aba = ab; desenhaGrupo(); } else if (j) abrePalpite(j, !!of); else if (a === 'criar') abreEntraG(true); else if (a === 'entrar') abreEntraG(false); else if (a === 'opcoes') abreOpG(); else if (a === 'hist') abreHist();
+};
 function desenhaGrupo() {
-  const v = $('v-grupo'), tem = !!perfil?.grupo;
-  if (!tem) {
-    if ($('gCod')) { const x = $('gProx'), c = proxCasa(); if (x && c) { x.querySelector('p').textContent = textoConta(c); x.querySelector('h3').textContent = c.adv; } return; }
-    v.innerHTML = `<h2>Quantos estão no estádio?</h2><p class="intro">Nos jogos em casa, cada um dá o seu palpite durante o jogo e quem ficar mais perto ganha 1 ponto. Para jogarem, criem um grupo ou entrem com um código. O grupo também mostra quem dá mais sorte ao Sporting, mas nunca as tuas notas, comentários ou companhia.</p><p class="erro" id="gErro" role="alert" style="margin-bottom:14px">${esc(erroGrupo)}</p>
-       ${(c => c ? `<div class="palpite" id="gProx"><div><p>${textoConta(c)}</p><span class="n pconta"></span><h3>${esc(c.adv)}</h3><p>${esc(c.data === hojeStr() ? 'Hoje' : dia(c, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${esc(c.hora)}, em casa</p></div></div>` : '')(proxCasa())}<div class="duo"><form id="fJunta" novalidate><h3>Tenho um código</h3><input id="gCod" aria-label="Código do grupo" maxlength="8" autocapitalize="characters" autocomplete="off" value="${esc(convite)}"><button class="bt ouro">Entrar no grupo</button></form>
-      <form id="fCria" novalidate><h3>Criar um grupo</h3><input id="gNome" aria-label="Nome do grupo" placeholder="Nome do grupo" maxlength="40" autocomplete="off"><button class="bt vazio">Criar grupo</button></form></div>`;
-    $('fJunta').onsubmit = junta; $('fCria').onsubmit = cria; return relogio();
+  const v = $('v-grupo'), corre = v.querySelector('.rank')?.scrollTop || 0;
+  if (!perfil?.grupo) {
+    const c = proxCasa();
+    v.innerHTML = `<h2>Palpites</h2><p class="intro">Quantos espectadores estão no estádio? Nos jogos em casa, quem ficar mais perto ganha 1 ponto.</p>${c ? `<div class="palpite"><p>${textoConta(c)}</p><span class="n pconta"></span><h3>${esc(c.adv)}</h3><p>${esc(quandoTxt(c))}</p></div>` : ''}
+      <div class="fundo"><button class="bt ouro" data-a="criar">Criar um grupo</button><button class="bt vazio" data-a="entrar">Tenho um código</button></div>`;
+    return relogio();
   }
   const l = membros.map(m => ({ ...m, ok: m.nS >= 5, p: m.nS ? Math.round(100 * m.vS / m.nS) : 0 })).sort((a, b) => b.ok - a.ok || (a.ok ? b.p - a.p : 0) || b.nS - a.nS || String(a.nome).localeCompare(b.nome, 'pt'));
-  const sorte = `<p class="intro">Percentagem de vitórias do Sporting nos jogos que cada um viu. Entras na classificação com 5 jogos vistos.</p>
-    ${l.map((m, i) => `<div class="pos${m.id === user?.uid ? ' eu' : ''}${m.ok && !i ? ' lider' : ''}"><span class="n">${m.ok ? i + 1 : ''}</span><div><h3>${esc(m.nome)}</h3><small>${m.ok ? `${+m.vS} vitórias em ${plural(+m.nS)}` : `Faltam ${5 - m.nS} para entrar`}</small></div><span class="n p">${m.ok ? m.p + '%' : ''}</span>${m.ok ? `<div class="fio"><i style="width:${m.p}%"></i></div>` : ''}</div>`).join('')}`;
-  v.innerHTML = `<h2>${esc(grupo?.nome || 'O teu grupo')}</h2><div class="seg abas">${[['palpites', 'Palpites'], ['sorte', 'Quem dá sorte']].map(([k, t]) => `<button data-aba="${k}" aria-pressed="${aba === k}">${t}</button>`).join('')}</div>${aba === 'palpites' ? palpitesHtml() : sorte}
-    <div class="acoes"><button class="bt ouro" id="gConvida">Convidar amigos</button><button class="bt vazio" id="gSai">Sair do grupo</button></div><p>Código do grupo: <b id="gCodigo">${esc(perfil.grupo)}</b></p><p class="erro" id="gErro" role="alert">${esc(erroGrupo)}</p>`;
-  relogio(); $('gConvida').onclick = convida; $('gSai').onclick = saiGrupo;
+  const vit = `<p class="intro">Vitórias do Sporting nos jogos que cada um viu. Mínimo de 5 jogos.</p><div class="rank">${l.map((m, i) => `<div class="pos${m.id === user?.uid ? ' eu' : ''}${m.ok && !i ? ' lider' : ''}"><span class="n">${m.ok ? i + 1 : ''}</span><div><h3>${esc(m.nome)}</h3><small>${m.ok ? `${+m.vS} vitórias em ${plural(+m.nS)}` : `Faltam ${5 - m.nS} para entrar`}</small></div><span class="n p">${m.ok ? m.p + '%' : ''}</span></div>`).join('')}</div>`;
+  v.innerHTML = `<div class="tg"><h2>${esc(grupo?.nome || 'O teu grupo')}</h2><button class="bt suave" data-a="opcoes">Convidar</button></div><div class="seg abas">${[['palpites', 'Palpites'], ['vitorias', 'Vitórias']].map(([k, t]) => `<button data-aba="${k}" aria-pressed="${aba === k}">${t}</button>`).join('')}</div>${aba === 'palpites' ? palpitesHtml() : vit}`;
+  const r = v.querySelector('.rank'); if (r) r.scrollTop = corre; relogio();
 }
+$('fJunta').onsubmit = junta; $('fCria').onsubmit = cria;
+$('gConvida').onclick = () => convida(); $('gSai').onclick = () => saiGrupo(); $('gPontos').onclick = () => { $('dOpG').close(); abrePontos(); };
 let ultimo = '';
 async function sincroniza(js) {
   if (!pronto || !perfil?.grupo || !grupo) return;
@@ -433,7 +449,7 @@ async function sincroniza(js) {
   try { await F.setDoc(F.doc(fs, 'grupos', perfil.grupo, 'membros', user.uid), d); } catch (e) { console.error(e); ultimo = ''; }
 }
 async function ligaGrupo() {
-  paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; esp = {}; meus = {}; membros = []; grupo = null; ultimo = ''; if (perfil?.grupo) $('v-grupo').innerHTML = ''; desenhaGrupo();
+  paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; esp = {}; meus = {}; membros = []; grupo = null; ultimo = ''; desenhaGrupo();
   const cod = perfil?.grupo, uid = user?.uid; if (!cod) return;
   try {
     const g = await F.getDoc(F.doc(fs, 'grupos', cod)); if (user?.uid !== uid || perfil?.grupo !== cod) return;
@@ -452,12 +468,12 @@ async function junta(e) {
   if (!/^[A-Z0-9]{8}$/.test(c)) return erroG('O código tem 8 letras ou números.');
   let ha = false; if (!await grava(async () => { ha = (await F.getDoc(F.doc(fs, 'grupos', c))).exists(); }, erroG)) return;
   if (!ha) return erroG('Não encontrei nenhum grupo com esse código.');
-  const p = { ...perfil, grupo: c }; if (await grava(() => gravaPerfil(p), erroG)) { perfil = p; convite = ''; history.replaceState(null, '', location.pathname); ligaGrupo(); }
+  const p = { ...perfil, grupo: c }; if (await grava(() => gravaPerfil(p), erroG)) { perfil = p; convite = ''; history.replaceState(null, '', location.pathname); $('dEntraG').close(); ligaGrupo(); }
 }
 async function cria(e) {
   e.preventDefault(); erroG(''); const nome = $('gNome').value.trim(); if (!nome) return erroG('Dá um nome ao grupo.');
   const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = [...crypto.getRandomValues(new Uint32Array(8))].map(x => abc[x % abc.length]).join(''), p = { ...perfil, grupo: c };
-  if (await grava(async () => { await F.setDoc(F.doc(fs, 'grupos', c), { nome, criador: user.uid }); await gravaPerfil(p); }, erroG)) { perfil = p; ligaGrupo(); }
+  if (await grava(async () => { await F.setDoc(F.doc(fs, 'grupos', c), { nome, criador: user.uid }); await gravaPerfil(p); }, erroG)) { perfil = p; $('gNome').value = ''; $('dEntraG').close(); ligaGrupo(); }
 }
 async function convida() {
   const url = location.origin + location.pathname + '#grupo-' + perfil.grupo;
@@ -467,7 +483,7 @@ async function convida() {
 async function saiGrupo() {
   const b = $('gSai'); if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'Confirmar saída'; return; }
   const c = perfil.grupo, p = { ...perfil, grupo: null }; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null;
-  if (await grava(async () => { await F.deleteDoc(F.doc(fs, 'grupos', c, 'membros', user.uid)); await gravaPerfil(p); }, erroG)) perfil = p; ligaGrupo();
+  if (await grava(async () => { await F.deleteDoc(F.doc(fs, 'grupos', c, 'membros', user.uid)); await gravaPerfil(p); }, erroG)) perfil = p; $('dOpG').close(); ligaGrupo();
 }
 
 function desenha() {
@@ -583,7 +599,7 @@ function carta() {
   const { l, i } = monte, j = l[i]; $('mVolta').style.visibility = i ? '' : 'hidden'; $('mProg').textContent = j ? `${i + 1} de ${l.length}` : '';
   $('mResto').hidden = !j; $('mResto').dataset.c = ''; $('mResto').textContent = 'Não vi mais nenhum dos que faltam';
   $('mTit').textContent = j ? 'Onde viste este?' : 'Está tudo registado';
-  $('mCarta').innerHTML = j ? `<div class="carta"><h3>${esc(j.adv)}</h3><span class="n">${marcador(j)}</span><p>${esc(dia(j))}, ${ONDE[j.onde].toLowerCase()}, ${esc(j.comp)}</p></div>` : `<div class="carta"><p>O teu caminho tem agora todos os jogos. Podes juntar notas e companhia a cada um na Época.</p><button type="button" class="bt ouro" id="mVer" style="margin-top:24px">Ver se dou sorte</button></div>`;
+  $('mCarta').innerHTML = j ? `<div class="carta"><h3>${esc(j.adv)}</h3><span class="n">${marcador(j)}</span><p>${esc(dia(j))}, ${ONDE[j.onde].toLowerCase()}, ${esc(j.comp)}</p></div>` : `<div class="carta"><p>O teu caminho tem agora todos os jogos. Podes juntar notas e companhia a cada um na Época.</p><button type="button" class="bt ouro" id="mVer" style="margin-top:24px">Ver estatísticas</button></div>`;
   $('mLocais').innerHTML = j ? botoesLocal(logs[j.id]?.local) : ''; if (!j) $('mVer').onclick = () => { $('dMonte').close(); mudaVista('sorte'); };
 }
 $('mLocais').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; const j = monte.l[monte.i], d = { ...logs[j.id], local: b.dataset.l }; logs = { ...logs, [j.id]: d }; poeLog(j.id, d, t => $('mErro').textContent = `${j.adv}: ${t}`); monte.i++; carta(); };
@@ -656,11 +672,11 @@ $('fEntrada').onsubmit = async e => {
 $('eEsqueci').onclick = async () => { const m = $('eMail').value.trim(); if (!m) return $('eMsg').textContent = 'Escreve primeiro o teu email.'; try { await A.sendPasswordResetEmail(auth, m); $('eMsg').textContent = 'Se houver conta com esse email, vais receber um link. Vê também no spam.'; } catch (x) { $('eMsg').textContent = ERROS[x.code] || 'Não consegui enviar o email.'; } };
 
 function limpa() {
-  for (const f of paraDados) f(); paraDados = []; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; esp = {}; meus = {}; assMapa = ''; proximo = null; aba = 'palpites'; logs = {}; extra = []; pronto = false; perfil = null; grupo = null; membros = []; ultimo = ''; assSorte = ''; erroGrupo = ''; $('v-grupo').innerHTML = ''; avisa('');
+  for (const f of paraDados) f(); paraDados = []; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; esp = {}; meus = {}; assMapa = ''; proximo = null; aba = 'palpites'; logs = {}; extra = []; pronto = false; perfil = null; grupo = null; membros = []; ultimo = ''; assSorte = ''; avisa('');
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
 }
 async function entra(u) {
-  limpa(); user = u; $('eCarrega').hidden = true; $('eInicio').hidden = !!u; $('fEntrada').hidden = true; $('entrada').hidden = !!u; $('app').hidden = !u; capa.mostra(!u);
+  limpa(); user = u; $('eCarrega').hidden = true; $('eInicio').hidden = !!u; $('fEntrada').hidden = true; $('entrada').hidden = !!u; $('app').hidden = !u; prende(); capa.mostra(!u);
   if (!u) { return; }
   mudaVista('hoje'); desenha(); vaiAoProximo();
   const uid = u.uid, t = setTimeout(() => { if (Object.keys(logs).length) { pronto = true; desenha(); avisa('Rede fraca. Estás a ver os registos guardados no telemóvel.'); } else avisa('Os registos estão a demorar a carregar. Verifica a ligação à internet.', true); }, 7000);
@@ -674,7 +690,7 @@ async function entra(u) {
     const s = await F.getDoc(F.doc(fs, 'utilizadores', uid)); if (user?.uid !== uid) return;
     if (s.exists()) perfil = s.data(); else { perfil = { nome: nomeNovo || u.email.split('@')[0].slice(0, 24), grupo: null }; await gravaPerfil(perfil); }
     nomeNovo = ''; const h = location.hash.match(/^#grupo-([A-Z0-9]{8})$/);
-    if (h && !perfil.grupo) { convite = h[1]; if ($('gCod')) $('gCod').value = convite; mudaVista('grupo'); }
+    if (h && !perfil.grupo) { convite = h[1]; mudaVista('grupo'); abreEntraG(false); }
     await ligaGrupo(); desenha();
   } catch (e) { erro(e); }
 }
@@ -682,7 +698,7 @@ setInterval(relogio, 1000);
 let antes = ''; // Redesenha quando o jogo começa ou muda o dia
 setInterval(() => { const c = proxCasa(), k = hojeStr() + (proximo && comecou(proximo)) + (c ? c.id + aberto(c) : ''); if (k !== antes) { if (user && !document.querySelector('dialog[open]')) { antes = k; desenha(); } } }, 5000);
 addEventListener('resize', () => user && desenhaHoje(jogos())); document.fonts?.ready.then(() => { ajuste = ''; if (user) desenhaHoje(jogos()); });
-$('entrada').hidden || capa.mostra(true);
+prende(); $('entrada').hidden || capa.mostra(true);
 (async()=>{
   const c=window.FIREBASE_CONFIG;
   if(!c?.apiKey)return $('eCarrega').textContent='Falta preencher o ficheiro config.js.';

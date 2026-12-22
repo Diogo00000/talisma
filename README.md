@@ -1,6 +1,6 @@
 # Talismã
 
-Regista os jogos do Sporting que vês e descobre se dás sorte ou azar. Projeto pessoal de adeptos, sem ligação ao Sporting CP.
+Regista os jogos do Sporting que vês e vê as estatísticas da tua época. Projeto pessoal de adeptos, sem ligação ao Sporting CP.
 
 - `index.html`, `estilo.css`, `app.js` | a app
 - `caminho.js` | o caminho dos jogos na página inicial

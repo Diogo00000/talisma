@@ -1,6 +1,6 @@
 // Deixa abrir a app sem rede: tenta a rede primeiro e usa a cópia guardada se falhar ou demorar
-const CAIXA = 'talisma-6';
-const FICHEIROS = ['./', 'estilo.css?v=6', 'app.js?v=6', 'cachecol.js?v=6', 'caminho.js?v=6', 'config.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
+const CAIXA = 'talisma-7';
+const FICHEIROS = ['./', 'estilo.css?v=7', 'app.js?v=7', 'cachecol.js?v=7', 'caminho.js?v=7', 'config.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAIXA).then(c => c.addAll(FICHEIROS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('talisma-') && k !== CAIXA).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

@@ -74,8 +74,8 @@ main{padding-bottom:var(--nav)}
 [data-estilo=estrada] .stop.prox{background:var(--la)!important}
 /* 2. Metro: estações com o nome do adversário; o aro diz o resultado */
 .nm{display:none}
-[data-estilo=metro] .stop{background:#fff;color:var(--tinta);border:6px solid #2cc57c;box-shadow:0 0 0 3px #00281b}[data-estilo=metro] .stop.e{border-color:#a5b5ac}[data-estilo=metro] .stop.d{border-color:#0c1713;background:#b9c7bf}[data-estilo=metro] .stop>svg{width:22px;height:22px}[data-estilo=metro] .stop.prox>svg{width:30px;height:30px}
-[data-estilo=metro] .nm{display:block;position:absolute;top:0;transform:translateY(-50%);width:calc(62px*var(--z));font:900 calc(19px*var(--z))/.9 var(--tit);color:var(--la)}[data-estilo=metro] .nm.casa{left:calc(var(--x) + 34px*var(--z))}[data-estilo=metro] .nm.fora{right:calc(100% - var(--x) + 34px*var(--z));text-align:right}[data-estilo=metro] .nm.neutro{left:calc(var(--x) + 34px*var(--z));width:calc(42px*var(--z));font-size:calc(14px*var(--z))}[data-estilo=metro] .prox+.nm{display:none}[data-estilo=metro] .mes{display:none!important}
+[data-estilo=metro] .stop{background:#36d68a;color:#04241a;border:4px solid #00281b}[data-estilo=metro] .stop.e{background:#cfdad3}[data-estilo=metro] .stop.d{background:#ff6652}[data-estilo=metro] .stop.prox{border-color:var(--la)}[data-estilo=metro] .stop>svg{width:25px;height:25px}[data-estilo=metro] .stop.prox>svg{width:30px;height:30px}
+[data-estilo=metro] .nm{display:block;position:absolute;top:0;transform:translateY(-50%);width:calc(62px*var(--z));font:900 calc(19px*var(--z))/.9 var(--tit);color:var(--la)}[data-estilo=metro] .nm.casa{left:calc(var(--x) + 34px*var(--z))}[data-estilo=metro] .nm.fora{right:calc(100% - var(--x) + 34px*var(--z));text-align:right}[data-estilo=metro] .nm.neutro{left:calc(var(--x) + 34px*var(--z));width:calc(58px*var(--z))}[data-estilo=metro] .prox+.nm{display:none}[data-estilo=metro] .mes{display:none!important}
 /* 3. Quadro tático: giz cheio ganhou, meio empatou, só contorno perdeu */
 [data-estilo=tatica] .stop{background:#f4f8f4;color:#014a32;border:3px solid #f4f8f4}[data-estilo=tatica] .stop.e{background:linear-gradient(90deg,#f4f8f4 50%,#5e8f79 50%)}[data-estilo=tatica] .stop.d{background:#014a32;color:#f4f8f4}
 /* 4. Bilhetes: o resultado à vista, com a barra a dizer se ganhou */
@@ -88,13 +88,13 @@ main{padding-bottom:var(--nav)}
 [data-estilo=voo] .stop{background:#fff;color:#06281b;border-color:#fff}[data-estilo=voo] .stop.e{background:#8fae9f;border-color:#8fae9f}[data-estilo=voo] .stop.d{background:#052418;color:#b9d0c4;border-color:#5c8271}
 /* 6. Montanha-russa: a posição é o resultado */
 #guia{display:none;position:absolute;z-index:1;top:calc(12px + var(--cima));left:0;right:0;justify-content:center;gap:calc(22px*min(1.3,1));font:900 22px/1 var(--tit);color:var(--mut);pointer-events:none;padding:8px 0;background:#014a32}#guia b{width:18px;text-align:center}[data-estilo=forma] #guia{display:flex}
-[data-estilo=forma] .stop{background:#36d68a;color:#04241a;border-color:#04241a}[data-estilo=forma] .stop.e{background:#dfe9e2}[data-estilo=forma] .stop.d{background:#ff8a5c}
+[data-estilo=forma] .stop{background:#36d68a;color:#04241a;border-color:#04241a}[data-estilo=forma] .stop.e{background:#dfe9e2}[data-estilo=forma] .stop.d{background:#ff6652}
 [data-estilo=forma] .mes{justify-content:start;padding-left:2px}
 #paragens .mes{display:grid;place-items:center;z-index:1;pointer-events:none;font:900 17px/1 var(--tit);color:var(--ouro);text-shadow:0 0 6px #00180f,0 0 6px #00180f,0 0 3px #00180f}#paragens .mes::first-letter{text-transform:uppercase}
 #balao{position:absolute;z-index:4;width:min(244px,60vw);background:var(--papel);color:var(--tinta);border-radius:16px;padding:16px;box-shadow:0 14px 34px #0007;animation:abre .2s var(--mola)}@keyframes abre{from{transform:scale(.85);opacity:0}}
 #balao::after{content:"";position:absolute;right:-8px;top:var(--bico);width:20px;height:20px;margin-top:-10px;background:inherit;transform:rotate(45deg)}
 #balao .eq{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font:900 34px/1 var(--tit);overflow-wrap:anywhere}#balao p{margin:10px 0 12px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}#balao .bt{width:100%;min-height:46px;font-size:16px;position:relative;z-index:1}.bt.tinta{background:var(--tinta);color:var(--la)}
-#hBaixo{position:absolute;z-index:2;bottom:12px;left:50%;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;background:var(--ouro);color:var(--tinta);display:grid;place-items:center;box-shadow:0 6px 18px #0007}#hBaixo svg{width:24px;height:24px}#hBaixo.sobe{bottom:auto;top:calc(20px + var(--cima))}#hBaixo.sobe svg{transform:rotate(180deg)}
+#hBaixo{position:absolute;z-index:2;bottom:12px;left:-20px;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;background:var(--ouro);color:var(--tinta);display:grid;place-items:center;box-shadow:0 6px 18px #0007}#hBaixo svg{width:24px;height:24px}#hBaixo.sobe{bottom:auto;top:calc(20px + var(--cima))}#hBaixo.sobe svg{transform:rotate(180deg)}
 #hPainel{grid-column:1/-1;position:relative;padding:18px 20px 20px;background:var(--fundo2);border-radius:26px 26px 0 0}
 #hPainel h3{margin-bottom:12px}
 .locais{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}

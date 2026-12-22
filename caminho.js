@@ -4,6 +4,7 @@ export const escala = w => Math.min(1.3, w / 148);
 export function posX(j, res, w, estilo) {
   const z = escala(w);
   if (estilo === 'forma') return w / 2 + ({ v: 40, d: -40 }[res] ?? 0) * z; // Vitória à direita, derrota à esquerda
+  if (estilo === 'metro' && j.onde === 'neutro') return w / 2 - 20 * z; // Deixa espaço para o nome
   return w / 2 + ({ casa: -1, fora: 1 }[j.onde] ?? 0) * ({ metro: 42, bilhetes: 30 }[estilo] ?? 34) * z;
 }
 
@@ -36,7 +37,10 @@ export function desenhaCaminho(tela, par, w, h, estilo, meses = []) {
   // O caminho feito chega até ao próximo jogo; daí para a frente é só um pontilhado
   const ini = [{ x: par[0].x, y: 0 }, par[0]], feito = feitos ? [...ini, ...trocos.filter(t => t.feito).flatMap(t => t.p)] : [], resto = trocos.filter(t => !t.feito).flatMap(t => t.p);
   if (estilo === 'estrada') { linha(feito, '#00180f', 25); linha(feito, '#ffffff66', 2, [9, 10]); }
-  if (estilo === 'metro') { linha(feito, '#00281b', 19); linha(feito, '#2cc57c', 11); }
+  // Cada troço passa da cor de um resultado para a do seguinte
+  const CORES = { v: '#36d68a', e: '#cfdad3', d: '#ff6652' };
+  const colorida = larg => { linha(ini, CORES[par[0].res], larg); for (const t of trocos.filter(t => t.feito)) { const a = t.p[0], b = t.p.at(-1), gr = g.createLinearGradient(0, a.y, 0, b.y), n = par[par.indexOf(t.de) + 1]; gr.addColorStop(0.3, CORES[t.de.res]); gr.addColorStop(0.7, CORES[n.res] || CORES[t.de.res]); linha(t.p, gr, larg); } };
+  if (estilo === 'metro' && feitos) { linha(feito, '#00281b', 19); colorida(11); }
   if (estilo === 'tatica') {
     // Linhas do campo: cada mudança de mês é um meio-campo
     g.globalAlpha = 0.2; const m = 7 * z; linha([{ x: m, y: 0 }, { x: m, y: h }], '#fff', 1.500); linha([{ x: w - m, y: 0 }, { x: w - m, y: h }], '#fff', 1.500);
@@ -48,8 +52,7 @@ export function desenhaCaminho(tela, par, w, h, estilo, meses = []) {
   if (estilo === 'voo') for (const t of trocos.filter(t => t.feito)) for (let i = 4; i < 60; i += 4) { const p = t.p[i]; g.fillStyle = '#fff'; g.globalAlpha = 0.2 + 0.75 * i / 60; g.beginPath(); g.arc(p.x, p.y, (1.3 + 2.9 * i / 60) * z, 0, 7); g.fill(); g.globalAlpha = 1; }
   if (estilo === 'forma') {
     g.globalAlpha = 0.16; for (const x of [-40, 0, 40]) linha([{ x: w / 2 + x * z, y: 0 }, { x: w / 2 + x * z, y: h }], '#fff', 1.500); g.globalAlpha = 1;
-    linha(feito, '#00281b', 15); const cor = { v: '#36d68a', e: '#dfe9e2', d: '#ff8a5c' };
-    for (const t of trocos.filter(t => t.feito)) { const a = t.p[0], b = t.p.at(-1), gr = g.createLinearGradient(0, a.y, 0, b.y), n = par[par.indexOf(t.de) + 1]; gr.addColorStop(0.25, cor[t.de.res]); gr.addColorStop(0.75, cor[n.res] || cor[t.de.res]); linha(t.p, gr, 9); }
+    if (feitos) { linha(feito, '#00281b', 15); colorida(9); }
   }
   g.lineCap = 'round'; linha(resto, '#eef4ee', 4, [0.500, 9]); g.lineCap = 'butt';
 }

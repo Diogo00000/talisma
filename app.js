@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=6';
-import { desenhaCaminho, posX, escala } from './caminho.js?v=6';
+import { Cachecol, textura } from './cachecol.js?v=7';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=7';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -139,10 +139,10 @@ $('hPainel').onclick = async e => {
 
 // ---------- Estilo visual, enquanto se escolhe ----------
 const ESTILOS = { estrada: '1. Holofotes', metro: '2. Metro', tatica: '3. Quadro tático', bilhetes: '4. Bilhetes', voo: '5. Voo da bola', forma: '6. Montanha-russa' };
-let estilo = 'estrada'; try { const e = localStorage.getItem('estilo'); if (Object.hasOwn(ESTILOS, e)) estilo = e; } catch { }
+let estilo = 'metro'; try { const e = localStorage.getItem('estilo2'); if (Object.hasOwn(ESTILOS, e)) estilo = e; } catch { }
 document.documentElement.dataset.estilo = estilo;
 const segEstilo = () => $('cEstilo').innerHTML = Object.entries(ESTILOS).map(([k, t]) => `<button type="button" data-e="${k}" aria-pressed="${estilo === k}">${t}</button>`).join('');
-$('cEstilo').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; estilo = document.documentElement.dataset.estilo = b.dataset.e; try { localStorage.setItem('estilo', estilo); } catch { } segEstilo(); desenha(); };
+$('cEstilo').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; estilo = document.documentElement.dataset.estilo = b.dataset.e; try { localStorage.setItem('estilo2', estilo); } catch { } segEstilo(); desenha(); };
 
 // ---------- Caminho dos jogos ----------
 const COMP = { 'Liga Portugal': ['liga', 'Liga'], 'Liga dos Campeões': ['champions', 'Champions'], 'Taça de Portugal': ['taca', 'Taça de Portugal'], 'Taça da Liga': ['tacaliga', 'Taça da Liga'] };

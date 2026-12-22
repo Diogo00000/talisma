@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=19';
+import { Bola } from './bola.js?v=20';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -83,7 +83,7 @@ const avisa = (t, fica) => { if (t) $('aviso').textContent = t; $('aviso').hidde
 const calma = matchMedia('(prefers-reduced-motion: reduce)');
 const janela = () => document.querySelector('dialog[open]:not(.sai)');
 const fechaJa = HTMLDialogElement.prototype.close, abreJa = HTMLDialogElement.prototype.showModal;
-const acaba = d => { clearTimeout(d.tSai); d.classList.remove('sai', 'feito', 'volta'); d.style.transform = ''; d.style.removeProperty('--y'); const b = d.querySelector('.bt[data-era]'); if (b) { b.classList.remove('verde'); b.textContent = b.dataset.era; delete b.dataset.era; } fechaJa.call(d); };
+const acaba = d => { clearTimeout(d.tSai); d.classList.remove('sai', 'feito', 'volta', 'puxada'); d.style.transform = ''; const b = d.querySelector('.bt[data-era]'); if (b) { b.classList.remove('verde'); b.textContent = b.dataset.era; delete b.dataset.era; } fechaJa.call(d); };
 HTMLDialogElement.prototype.close = function () { if (!this.open || this.classList.contains('sai')) return; if (calma.matches) return acaba(this); this.classList.add('sai'); this.tSai = setTimeout(acaba, 340, this); };
 HTMLDialogElement.prototype.showModal = function () { if (this.classList.contains('sai')) acaba(this); if (!this.open) abreJa.call(this); };
 document.addEventListener('cancel', e => { if (e.target instanceof HTMLDialogElement) { e.preventDefault(); if (!e.target.classList.contains('feito')) e.target.close(); } }, true);
@@ -100,15 +100,23 @@ document.querySelectorAll('.folha').forEach(d => {
     if (!g.puxa) {
       if (Math.abs(dy) < 4 && Math.abs(dx) < 4) return e.cancelable && e.preventDefault();
       if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable) return g = null; // Para cima ou para o lado: segue o gesto normal
-      g.puxa = true; d.classList.remove('volta'); document.activeElement?.matches('input,select,textarea') && document.activeElement.blur();
+      g.puxa = true; g.de = Math.min(dy, 6); d.getAnimations().forEach(x => x.finish()); d.classList.add('puxada'); d.classList.remove('volta'); document.activeElement?.matches('input,select,textarea') && document.activeElement.blur();
     }
     if (e.cancelable) e.preventDefault(); g.m.push([e.timeStamp, t.clientY]);
-    g.d = Math.max(0, dy); d.style.transform = `translateY(${g.d}px)`;
+    g.d = Math.max(0, dy - g.de); g.r ||= requestAnimationFrame(() => { if (g?.puxa) { g.r = 0; d.style.transform = `translate3d(0,${g.d}px,0)`; } });
   }, { passive: false });
   const larga = e => {
-    if (!g?.puxa) return g = null; const y = g.d, m = g.m.filter(x => e.timeStamp - x[0] < 100), a = m[0], z = m.at(-1), rapido = m.length > 1 && (z[1] - a[1]) / Math.max(1, z[0] - a[0]) > .4; g = null; // Velocidade nos últimos 100 ms
-    if (e.type === 'touchend' && (y > Math.min(120, d.offsetHeight * .3) || (rapido && y > 20))) { d.style.setProperty('--y', y + 'px'); return d.close(); }
-    d.classList.add('volta'); d.offsetWidth; d.style.transform = ''; setTimeout(() => d.classList.remove('volta'), 320);
+    if (!g?.puxa) return g = null;
+    const y = g.d, m = g.m.filter(x => e.timeStamp - x[0] < 100), a = m[0], z = m.at(-1), v = m.length > 1 ? (z[1] - a[1]) / Math.max(1, z[0] - a[0]) : 0; cancelAnimationFrame(g.r); g = null; // Velocidade nos últimos 100 ms
+    if (e.type === 'touchend' && v > -.2 && (y > Math.min(120, d.offsetHeight * .3) || (v > .3 && y > 20))) {
+      // Continua com a velocidade do dedo, sem parar para recomeçar
+      if (calma.matches) return acaba(d);
+      const resto = d.offsetHeight - y, ms = Math.round(Math.max(180, Math.min(300, resto / Math.max(v, .1)))), inc = Math.max(1.3, Math.min(3, v * ms / resto));
+      d.style.setProperty('--ms', ms + 'ms'); d.classList.add('sai');
+      const an = d.animate([{ transform: `translate3d(0,${y}px,0)` }, { transform: `translate3d(0,${y + resto}px,0)` }], { duration: ms, easing: `cubic-bezier(.3,${(.3 * inc).toFixed(3)},.65,1)`, fill: 'forwards' });
+      return an.finished.then(() => { acaba(d); an.cancel(); }, () => {});
+    }
+    d.classList.add('volta'); d.offsetWidth; d.style.transform = ''; setTimeout(() => d.classList.remove('volta', 'puxada'), 320);
   };
   d.addEventListener('touchend', larga); d.addEventListener('touchcancel', larga);
 });

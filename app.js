@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=20';
+import { Bola } from './bola.js?v=21';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -215,8 +215,8 @@ function relogio() {
 const curva = P => P.map((p, i) => { if (!i) return `M${p[0]} ${p[1]}`; const a = P[i - 1], m = ((a[0] + p[0]) / 2).toFixed(1); return `C${m} ${a[1]} ${m} ${p[1]} ${p[0]} ${p[1]}`; }).join('');
 const altura = j => j.gf == null ? 0 : Math.max(-3, Math.min(4, j.gf - j.ga));
 function desenhaCam(js) {
-  const k = JSON.stringify(js.map(j => [j.id, j.adv, j.comp, j.gf, j.ga])) + proximo?.id; if (k === assCam || !js.length) return; const novo = !assCam; assCam = k;
-  const w = 92, P = js.map((j, i) => [w * 2 + i * w, 70 - altura(j) * 11]), W = w * 4 + (js.length - 1) * w, ip = proximo ? js.findIndex(j => j.id === proximo.id) : js.length - 1; $('fio').style.width = W + 'px';
+  const meio = $('cam').clientWidth / 2; if (!meio) return; const k = JSON.stringify(js.map(j => [j.id, j.adv, j.comp, j.gf, j.ga])) + proximo?.id + '|' + meio; if (k === assCam || !js.length) return; const novo = !assCam; assCam = k;
+  const w = 92, P = js.map((j, i) => [meio + i * w, 70 - altura(j) * 11]), W = meio * 2 + (js.length - 1) * w, ip = proximo ? js.findIndex(j => j.id === proximo.id) : js.length - 1; $('fio').style.width = W + 'px';
   const st = js.slice(0, ip + 1).map((j, i) => `<stop offset="${ip ? i / ip : 0}" stop-color="${j.gf == null ? '#fff' : COR[letra(j)]}"/>`).join('');
   // A linha interrompe-se à volta de cada ícone
   $('fio').innerHTML = `<svg width="${W}" height="186" aria-hidden="true"><defs><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="${P[0][0]}" x2="${P[ip][0] + .1}" y1="0" y2="0">${st}</linearGradient><mask id="fu" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="186"><rect width="${W}" height="186" fill="#fff" stroke="none"/>${P.map(p => `<circle class="bu" cx="${p[0]}" cy="${p[1]}" r="19" fill="#000" stroke="none"/>`).join('')}</mask></defs><g mask="url(#fu)"><path d="${curva(P.slice(0, ip + 1))}" stroke="url(#gl)" opacity=".8"/><path d="${curva(P.slice(ip))}" stroke="#ffffff70" stroke-dasharray=".1 7"/></g></svg>`
@@ -225,8 +225,8 @@ function desenhaCam(js) {
   marcaSel(); if (novo || !sel) centra(false);
 }
 function marcaSel() { const id = sel || proximo?.id, bu = document.querySelectorAll('.bu'); document.querySelectorAll('.p').forEach((p, i) => { const s = p.dataset.id === id; p.classList.toggle('sel', s); p.setAttribute('aria-pressed', s); bu[i].setAttribute('r', s ? 25 : 19); }); }
-// Onde a montanha tem de estar para o jogo escolhido (ou o próximo) ficar no sítio
-function alvo() { const c = $('cam'), p = c.querySelector('.p.sel') || c.querySelector('.p:last-child'); return p ? Math.max(0, Math.min(c.scrollWidth - c.clientWidth, p.offsetLeft + 46 - c.clientWidth * (sel ? .5 : .66))) : 0; }
+// Onde a montanha tem de estar para o ícone do jogo escolhido (ou do próximo) ficar no centro do ecrã
+function alvo() { const c = $('cam'), p = c.querySelector('.p.sel') || c.querySelector('.p:last-child'); return p ? Math.max(0, Math.min(c.scrollWidth - c.clientWidth, parseFloat(p.style.left) - c.clientWidth / 2)) : 0; }
 function centra(suave) { $('cam').scrollTo({ left: alvo(), behavior: suave && !calma.matches ? 'smooth' : 'instant' }); }
 const longe = () => $('cam').clientWidth > 0 && Math.abs($('cam').scrollLeft - alvo()) > 60;
 function marcaVolta() { const b = $('acao').querySelector('.volta'); if (!b) return; const on = !!sel || longe(); if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.inert = !on; } }
@@ -785,7 +785,7 @@ async function entra(u) {
 setInterval(relogio, 1000);
 let antes = ''; // Redesenha quando o jogo começa ou muda o dia
 setInterval(() => { const c = proxCasa(), k = hojeStr() + (proximo && comecou(proximo)) + (c ? c.id + aberto(c) : ''); if (k !== antes) { if (user && !janela()) { antes = k; desenha(); } } }, 5000);
-addEventListener('resize', () => { if (user) { cabe(); centra(false); } }); document.fonts?.ready.then(() => user && cabe());
+addEventListener('resize', () => { if (user) { cabe(); desenhaCam(jogos()); centra(false); } }); document.fonts?.ready.then(() => user && cabe());
 $('entrada').hidden || capa.mostra(true);
 (async()=>{
   const c=window.FIREBASE_CONFIG;

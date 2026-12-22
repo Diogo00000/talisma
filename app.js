@@ -1,5 +1,5 @@
-import { Cachecol, textura } from './cachecol.js?v=5';
-import { desenhaCaminho, faixaX, escala } from './caminho.js?v=5';
+import { Cachecol, textura } from './cachecol.js?v=6';
+import { desenhaCaminho, posX, escala } from './caminho.js?v=6';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -138,8 +138,8 @@ $('hPainel').onclick = async e => {
 };
 
 // ---------- Estilo visual, enquanto se escolhe ----------
-const ESTILOS = { relvado: 'Relvado', placar: 'Placar', luzes: 'Holofotes', camisola: 'Camisola' };
-let estilo = 'luzes'; try { const e = localStorage.getItem('estilo'); if (Object.hasOwn(ESTILOS, e)) estilo = e; } catch { }
+const ESTILOS = { estrada: '1. Holofotes', metro: '2. Metro', tatica: '3. Quadro tático', bilhetes: '4. Bilhetes', voo: '5. Voo da bola', forma: '6. Montanha-russa' };
+let estilo = 'estrada'; try { const e = localStorage.getItem('estilo'); if (Object.hasOwn(ESTILOS, e)) estilo = e; } catch { }
 document.documentElement.dataset.estilo = estilo;
 const segEstilo = () => $('cEstilo').innerHTML = Object.entries(ESTILOS).map(([k, t]) => `<button type="button" data-e="${k}" aria-pressed="${estilo === k}">${t}</button>`).join('');
 $('cEstilo').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; estilo = document.documentElement.dataset.estilo = b.dataset.e; try { localStorage.setItem('estilo', estilo); } catch { } segEstilo(); desenha(); };
@@ -154,23 +154,28 @@ const miolo = j => `<svg aria-hidden="true"><use href="#c-${comp(j)[0]}"/></svg>
 let repouso = 0;
 const alvo = () => Math.max(0, repouso - $('rolo').clientHeight);
 const longe = () => $('rolo').scrollTop - alvo();
-const vaiAoProximo = suave => $('rolo').scrollTo({ top: alvo(), behavior: suave ? 'smooth' : 'instant' });
+let encostado = true, altoRolo = 0;
+const vaiAoProximo = suave => { encostado = true; $('rolo').scrollTo({ top: alvo(), behavior: suave ? 'smooth' : 'instant' }); };
+// O painel de baixo cresce quando os dados chegam. Se a pessoa não deslizou o caminho, volta a encostar ao próximo jogo
+for (const ev of ['touchmove', 'wheel', 'keydown']) $('rolo').addEventListener(ev, () => encostado = false, { passive: true });
+$('rolo').addEventListener('scroll', () => { if (!encostado && Math.abs(longe()) < 8) encostado = true; }, { passive: true });
+new ResizeObserver(() => { const h = $('rolo').clientHeight; if (!h || h === altoRolo) return; altoRolo = h; if (encostado) vaiAoProximo(); setaProximo(); }).observe($('rolo'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && user && vista === 'hoje' && !document.querySelector('dialog[open]')) vaiAoProximo(); });
 let assMapa = '';
 function desenhaMapa(js) {
   const w = $('mapa').clientWidth; if (!w) return;
   const p = proximo, l = js, k = JSON.stringify([w, estilo, p?.id, l.map(malha)]);
-  if (k === assMapa) return; const quieto = !assMapa || Math.abs(longe()) < 60, z = escala(w); assMapa = k; fechaBalao(); $('mapa').style.setProperty('--z', z);
-  const pos = l.map((j, i) => ({ j, x: faixaX(j.onde, w), y: (90 + i * 82) * z, res: letra(j) })), h = (90 + (l.length - 1) * 82 + 46) * z, ip = p ? l.findIndex(j => j.id === p.id) : l.length - 1; repouso = (90 + ip * 82 + 46) * z;
-  $('mapa').style.height = h + 'px'; desenhaCaminho($('caminho'), pos, w, h, estilo);
+  if (k === assMapa) return; const quieto = !assMapa || encostado, z = escala(w); assMapa = k; fechaBalao(); $('mapa').style.setProperty('--z', z);
+  const pos = l.map((j, i) => ({ j, x: posX(j, letra(j), w, estilo), y: (90 + i * 82) * z, res: letra(j) })), h = (90 + (l.length - 1) * 82 + 46) * z, ip = p ? l.findIndex(j => j.id === p.id) : l.length - 1; repouso = (90 + ip * 82 + 46) * z;
+  $('mapa').style.height = h + 'px'; desenhaCaminho($('caminho'), pos, w, h, estilo, pos.filter((x, i) => i && x.j.data.slice(0, 7) !== pos[i - 1].j.data.slice(0, 7)).map(x => x.y - 41 * z));
   let mes = '';
   $('paragens').innerHTML = pos.map(({ j, x, y }) => {
     const m = dia(j, { month: 'long' }), novo = m !== mes, mesAnt = mes; mes = m; const prox = j.id === p?.id, nome = comp(j)[1];
     const estado = prox ? 'próximo jogo' : j.gf == null ? 'por jogar' : { v: 'vitória', e: 'empate', d: 'derrota' }[letra(j)];
     return (novo && mesAnt ? `<li class="mes" style="top:${y - 41 * z}px" aria-hidden="true">${esc(m.slice(0, 3))}</li>` : '') +
-      `<li style="top:${y}px;--x:${x}px"><button class="stop ${letra(j)}${prox ? ' prox' : ''}" data-id="${esc(j.id)}" aria-label="${esc(j.adv)}, ${esc(nome)}, ${ONDE[j.onde].toLowerCase()}, ${esc(dia(j))}, ${estado}">${miolo(j)}</button></li>`;
+      `<li style="top:${y}px;--x:${x}px"><button class="stop ${letra(j)}${prox ? ' prox' : ''}" data-id="${esc(j.id)}" aria-label="${esc(j.adv)}, ${esc(nome)}, ${ONDE[j.onde].toLowerCase()}, ${esc(dia(j))}, ${estado}">${miolo(j)}</button><span class="nm ${j.onde}" aria-hidden="true">${esc(j.adv)}</span></li>`;
   }).join('');
-  if (quieto && vista === 'hoje') vaiAoProximo(); setaProximo();
+  if (quieto) vaiAoProximo(); setaProximo();
 }
 function fechaBalao() { $('balao').hidden = true; document.querySelector('.stop.aberto')?.classList.remove('aberto'); }
 function abreBalao(b) {
@@ -189,7 +194,7 @@ $('balao').onclick = e => { const b = e.target.closest('button'); if (b) { fecha
 document.addEventListener('pointerdown', e => { if (!$('balao').hidden && !e.target.closest('#balao, .stop')) fechaBalao(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('balao').hidden) { const b = document.querySelector('.stop.aberto'); fechaBalao(); b?.focus(); } });
 $('hBaixo').onclick = () => vaiAoProximo(true);
-const setaProximo = () => { const d = longe(); $('hBaixo').hidden = d > -60 && d < $('rolo').clientHeight - 90; $('hBaixo').classList.toggle('sobe', d > 0); };
+function setaProximo() { const d = longe(); $('hBaixo').hidden = d > -60 && d < $('rolo').clientHeight - 90; $('hBaixo').classList.toggle('sobe', d > 0); }
 $('rolo').addEventListener('scroll', () => { setaProximo(); if (!$('balao').hidden) fechaBalao(); }, { passive: true });
 function celebra(id) {
   const b = document.querySelector(`#mapa .stop[data-id="${id}"]`); if (!b) return;

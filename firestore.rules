@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{base}/documents {
+    function eu(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    // Registos privados: cada pessoa só lê e escreve os seus
+    match /utilizadores/{uid} {
+      allow read, write: if eu(uid);
+      match /{colecao}/{id} { allow read, write: if eu(uid); }
+    }
+
+    // Quem souber o código consegue confirmar que o grupo existe, mas ninguém consegue listar grupos
+    match /grupos/{codigo} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && codigo.matches('^[A-Z0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['nome', 'criador'])
+        && request.resource.data.criador == request.auth.uid
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 40;
+
+      // Só os membros veem a classificação, e cada um só altera a sua linha
+      match /membros/{uid} {
+        function n(campo) { return request.resource.data[campo] is int && request.resource.data[campo] >= 0 && request.resource.data[campo] <= 200; }
+        allow read: if request.auth != null
+          && exists(/databases/$(base)/documents/grupos/$(codigo)/membros/$(request.auth.uid));
+        allow create, update: if eu(uid)
+          && exists(/databases/$(base)/documents/grupos/$(codigo))
+          && request.resource.data.keys().hasOnly(['nome', 'nS', 'vS', 'nN', 'vN'])
+          && request.resource.data.nome is string
+          && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 24
+          && n('nS') && n('vS') && n('nN') && n('vN')
+          && request.resource.data.vS <= request.resource.data.nS
+          && request.resource.data.vN <= request.resource.data.nN;
+        allow delete: if eu(uid);
+      }
+    }
+  }
+}

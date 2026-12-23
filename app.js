@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=23';
+import { Bola } from './bola.js?v=24';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -135,12 +135,20 @@ const capa = new Bola($('telaEntrada'));
 // ---------- Vistas ----------
 // Todos os ecrãs são fixos. Na Época e na Estatística desliza só o conteúdo, por baixo do título
 const guardaCorrer = (v, faz) => { const y = v.querySelector('.desl')?.scrollTop || 0; faz(); const d = v.querySelector('.desl'); if (d) d.scrollTop = y; };
-const mudaJa = v => {
-    vista = v; for (const x of ['hoje', 'epoca', 'sorte', 'grupo']) $('v-' + x).hidden = x !== v;
-    document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    document.querySelectorAll('.desl').forEach(d => d.scrollTop = 0); if (v === 'hoje' && user) { sel = null; desenhaHoje(jogos()); centra(false); }
+// Marca o separador e leva a luz do fundo para o sítio dele, sem esperar pela troca do conteúdo
+const marcaVista = v => {
+  document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (v === 'hoje' && user) { sel = null; luz(proximo); } document.body.dataset.v = v;
 };
-function mudaVista(v) { document.startViewTransition && v !== vista ? document.startViewTransition(() => mudaJa(v)) : mudaJa(v); }
+const mudaJa = v => {
+  vista = v; marcaVista(v); for (const x of ['hoje', 'epoca', 'sorte', 'grupo']) $('v-' + x).hidden = x !== v;
+  document.querySelectorAll('.desl').forEach(d => d.scrollTop = 0); if (v === 'hoje' && user) { assJogo = ''; desenhaHoje(jogos()); centra(false); }
+};
+// Como entre jogos: só o conteúdo sai e entra, a luz do fundo nunca para
+function mudaVista(v) {
+  const m = document.querySelector('main'); clearTimeout(mudaVista.t); if (v === vista || calma.matches) { m.classList.remove('troca'); return mudaJa(v); }
+  marcaVista(v); m.classList.add('troca'); mudaVista.t = setTimeout(() => { mudaJa(v); m.offsetWidth; m.classList.remove('troca'); }, 170);
+}
 $('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) mudaVista(b.dataset.v); };
 
 const botoesLocal = (sel, nao = 'Não vi') => Object.entries(LOCAIS).map(([k, t]) => `<button type="button" class="local" data-l="${k}" aria-pressed="${sel === k}">${icone(k)}${k === 'nao' ? nao : t}</button>`).join('');
@@ -170,6 +178,8 @@ const escolhido = js => js.find(j => j.id === sel) || proximo;
 const horaVota = j => j.onde === 'casa' && j.hora && aberto(j) && perfil?.grupo && !espErro;
 function luz(j) {
   const h = LUZ[j?.adv] || '#8fa39a', L = $('luz');
+  // Vindo de outro separador, a luz do adversário está apagada e aparece já do lado certo
+  if (document.body.dataset.v !== 'hoje') L.classList.toggle('fora', j?.onde === 'fora');
   if (h !== corLuz) { // A cor nova nasce no lado onde está a antiga, para mudarem de cor enquanto trocam de lado
     corLuz = h; const n = document.createElement('i'), v = [...document.querySelectorAll('.l2')]; n.className = 'l2'; n.style.cssText = `--c:${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' ')};opacity:0`;
     L.append(n); n.offsetWidth; n.style.opacity = 1; for (const x of v) { x.style.opacity = 0; setTimeout(() => x.remove(), 1200); }

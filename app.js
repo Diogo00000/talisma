@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=27';
+import { Bola } from './bola.js?v=28';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -228,7 +228,8 @@ function relogio() {
 }
 // Curva suave que passa por todos os pontos
 const curva = P => P.map((p, i) => { if (!i) return `M${p[0]} ${p[1]}`; const a = P[i - 1], m = ((a[0] + p[0]) / 2).toFixed(1); return `C${m} ${a[1]} ${m} ${p[1]} ${p[0]} ${p[1]}`; }).join('');
-const altura = j => j.gf == null ? 0 : Math.max(-3, Math.min(4, j.gf - j.ga));
+// Três alturas: vitória em cima, empate a meio, derrota em baixo
+const altura = j => j.gf == null ? 0 : 2.7 * Math.sign(j.gf - j.ga);
 function desenhaCam(js) {
   const meio = $('cam').clientWidth / 2; if (!meio) return; $('luz').style.setProperty('--fim', $('cam').offsetTop + 'px'); // as luzes acabam onde o caminho começa
   const k = JSON.stringify(js.map(j => [j.id, j.adv, j.comp, j.gf, j.ga])) + proximo?.id + '|' + meio; if (k === assCam || !js.length) return; const novo = !assCam; assCam = k;

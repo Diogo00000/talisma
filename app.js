@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=25';
+import { Bola } from './bola.js?v=26';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -172,16 +172,18 @@ const comp = j => COMP[j.comp] || ['outra', j.comp];
 const selo = j => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#k-${comp(j)[0]}"/></svg>`;
 const COR = { v: '#2fd68d', e: '#a3b1aa', d: '#ff6f61', x: '#ffffff8a' };
 // Cor de cada adversário. A luz da equipa da casa fica à esquerda e a de fora à direita
-const LUZ = { 'Estoril Praia': '#ffd21f', 'Benfica': '#cf1229', 'Santa Clara': '#b80f2a', 'Famalicão': '#1b4fa3', 'Barcelona': '#17337a', 'Manchester City': '#74b2e2', 'Manchester United': '#c70101', 'FC Porto': '#0b4ea6', 'Braga': '#c8102e', 'Vitória SC': '#f4f4f0', 'Marítimo': '#c3162c', 'Nacional': '#f4f4f0', 'Rio Ave': '#f4f4f0', 'Gil Vicente': '#c9152b', 'Arouca': '#ffd21f', 'Moreirense': '#f4f4f0', 'Casa Pia': '#1c1c1c', 'Estrela da Amadora': '#b9122b', 'Alverca': '#b9122b', 'Académico de Viseu': '#1c1c1c', 'Roma': '#8e1f2f', 'Galatasaray': '#a3182c', 'Lens': '#e30613', 'LASK': '#1c1c1c', 'Shakhtar': '#f07d00' };
+const LUZ = { 'Estoril Praia': '#ffce1f #1450be', 'Arouca': '#ffce1f #1450be', 'Atlético CP': '#ffce1f #1450be', 'Barcelona': '#a51446 #1446be', 'Roma': '#aa192d #f5aa28', 'Galatasaray': '#b4142d #f7a81b', 'Lens': '#d7141e #ffcd14', 'Marítimo': '#d2142d #0a8246', 'Estrela da Amadora': '#d2142d #0a8246', 'Gil Vicente': '#d2142d #1446be', 'Alverca': '#d2142d #1446be', 'Benfica': '#d7141e', 'Santa Clara': '#d21926', 'Braga': '#d2142d', 'Manchester United': '#d7140f', 'FC Porto': '#0056d6', 'Famalicão': '#1a56c4', 'Manchester City': '#5aaae6', 'Shakhtar': '#f07d00', 'Vitória SC': '#8b9490', 'Nacional': '#8b9490', 'Rio Ave': '#8b9490', 'Moreirense': '#8b9490', 'Casa Pia': '#6f7874', 'Académico de Viseu': '#6f7874', 'LASK': '#6f7874' };
+// "r g b" da cor principal e da segunda; a segunda só existe quando se vê num fundo escuro (branco e preto ficam de fora)
+const luzes = j => (LUZ[j?.adv] || '#6f7874').split(' ').map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' '));
 let proximo = null, sel = null, corLuz = '', assCam = '', assJogo = '';
 const escolhido = js => js.find(j => j.id === sel) || proximo;
 const horaVota = j => j.onde === 'casa' && j.hora && aberto(j) && perfil?.grupo && !espErro;
 function luz(j) {
-  const h = LUZ[j?.adv] || '#8fa39a', L = $('luz');
+  const [c, k] = luzes(j), h = c + k, L = $('luz');
   // Vindo de outro separador, a luz do adversário está apagada e aparece já do lado certo
   if (document.body.dataset.v !== 'hoje') L.classList.toggle('fora', j?.onde === 'fora');
   if (h !== corLuz) { // A cor nova nasce no lado onde está a antiga, para mudarem de cor enquanto trocam de lado
-    corLuz = h; const n = document.createElement('i'), v = [...document.querySelectorAll('.l2')]; n.className = 'l2'; n.style.cssText = `--c:${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' ')};opacity:0`;
+    corLuz = h; const n = document.createElement('i'), v = [...document.querySelectorAll('.l2')]; n.className = k ? 'l2 duas' : 'l2'; n.style.cssText = `--c:${c};--k:${k || c};opacity:0`;
     L.append(n); n.offsetWidth; n.style.opacity = 1; for (const x of v) { x.style.opacity = 0; setTimeout(() => x.remove(), 1200); }
   }
   L.classList.toggle('fora', j?.onde === 'fora');
@@ -226,7 +228,8 @@ function relogio() {
 const curva = P => P.map((p, i) => { if (!i) return `M${p[0]} ${p[1]}`; const a = P[i - 1], m = ((a[0] + p[0]) / 2).toFixed(1); return `C${m} ${a[1]} ${m} ${p[1]} ${p[0]} ${p[1]}`; }).join('');
 const altura = j => j.gf == null ? 0 : Math.max(-3, Math.min(4, j.gf - j.ga));
 function desenhaCam(js) {
-  const meio = $('cam').clientWidth / 2; if (!meio) return; const k = JSON.stringify(js.map(j => [j.id, j.adv, j.comp, j.gf, j.ga])) + proximo?.id + '|' + meio; if (k === assCam || !js.length) return; const novo = !assCam; assCam = k;
+  const meio = $('cam').clientWidth / 2; if (!meio) return; $('luz').style.setProperty('--fim', $('cam').offsetTop + 'px'); // as luzes acabam onde o caminho começa
+  const k = JSON.stringify(js.map(j => [j.id, j.adv, j.comp, j.gf, j.ga])) + proximo?.id + '|' + meio; if (k === assCam || !js.length) return; const novo = !assCam; assCam = k;
   const w = 92, P = js.map((j, i) => [meio + i * w, 70 - altura(j) * 11]), W = meio * 2 + (js.length - 1) * w, ip = proximo ? js.findIndex(j => j.id === proximo.id) : js.length - 1; $('fio').style.width = W + 'px';
   const st = js.slice(0, ip + 1).map((j, i) => `<stop offset="${ip ? i / ip : 0}" stop-color="${j.gf == null ? '#fff' : COR[letra(j)]}"/>`).join('');
   // A linha interrompe-se à volta de cada ícone
@@ -792,7 +795,7 @@ $('mVolta').onclick = () => { monte.i--; carta(); }; $('mFecha').onclick = () =>
 // ---------- Bilhete ----------
 let bj = null;
 function abreBilhete(j) {
-  bj = j; const l = j.log; const h = LUZ[j.adv] || '#8fa39a'; $('dBilhete').style.setProperty('--c', [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' '));
+  bj = j; const l = j.log; const [c1, c2] = luzes(j); $('dBilhete').style.setProperty('--c', c1); $('dBilhete').style.setProperty('--k', c2 || c1); $('dBilhete').classList.toggle('duas', !!c2);
   const par = (a, b) => b ? `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>` : '';
   $('bCorpo').innerHTML = `<p class="q">${esc(dia(j, { weekday: 'long', day: 'numeric', month: 'long' }).replace('-feira', '').replace(/^./, x => x.toUpperCase()))}</p>${frente(j, 'h2')}<span class="n">${marcador(j)}</span><p class="l">${compEstadio(j)}</p>${l.com ? `<p class="fr">${esc(l.com)}</p>` : ''}<dl>${par('Onde viste', l.local === 'nao' ? 'Não viste' : NO[l.local].replace('n', 'N'))}${par('Com quem', l.quem?.length && juntos(l.quem))}${par('Nota', l.nota && `${l.nota}, ${NOTAS[l.nota].toLowerCase()}`)}${par('Melhor em campo', l.mvp)}</dl><div id="bGrupo"></div>`; pintaNotas(); leNotas(j.id).then(() => pintaNotas());
 

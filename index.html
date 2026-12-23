@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icone-campo-180.png"><link rel="icon" href="icone-campo-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@200..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=22">
+<link rel="stylesheet" href="estilo.css?v=23">
 <script src="config.js"></script>
 </head>
 <body class="nacapa fixo">
@@ -128,7 +128,7 @@
   <form id="fJunta" novalidate><label for="gCod">Código do grupo<input id="gCod" maxlength="8" autocapitalize="characters" autocomplete="off"></label><footer><button type="button" class="bt vazio" data-fecha>Fechar</button><button class="bt ouro">Entrar no grupo</button></footer></form>
   <form id="fCria" novalidate><label for="gNome">Nome do grupo<input id="gNome" maxlength="40" autocomplete="off"></label><footer><button type="button" class="bt vazio" data-fecha>Fechar</button><button class="bt ouro">Criar grupo</button></footer></form>
   <p class="erro" id="gErro" role="alert"></p>
-  <p class="fino">O grupo vê a tua alcunha, os teus palpites e os teus totais. Nunca vê notas, comentários ou companhia.</p>
+  <p class="fino">O grupo vê a tua alcunha, os teus palpites, quantas vezes foste ao estádio, e a nota e o melhor em campo que deres a partir de agora. Os comentários e a companhia ficam só para ti.</p>
 </div></dialog>
 
 <dialog id="dOpG" class="folha" aria-labelledby="ogTit"><div class="miolo">
@@ -138,6 +138,8 @@
 </div></dialog>
 
 <dialog id="dHist" class="folha" aria-labelledby="hiTit"><div class="miolo"><h2 id="hiTit" tabindex="-1" autofocus>Jogos anteriores</h2><div id="hiLista"></div><button class="bt vazio" data-fecha>Fechar</button></div></dialog>
+
+<dialog id="dNotas" class="folha" aria-labelledby="noTit"><div class="miolo"><h2 id="noTit" tabindex="-1" autofocus>Todas as notas</h2><div id="noLista"></div><button class="bt vazio" data-fecha>Fechar</button></div></dialog>
 
 <dialog id="dPonto" aria-labelledby="qTit"><div class="ponto">
   <p id="qJogo"></p><h2 id="qTit" tabindex="-1" autofocus></h2><p id="qMais"></p>
@@ -171,6 +173,6 @@
   <footer><button type="button" class="bt vazio" id="cFecha">Fechar</button><button class="bt ouro">Guardar</button></footer>
 </form></dialog>
 
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>

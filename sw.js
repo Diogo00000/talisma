@@ -1,6 +1,6 @@
 // Deixa abrir a app sem rede: tenta a rede primeiro e usa a cópia guardada se falhar ou demorar
-const CAIXA = 'talisma-22';
-const FICHEIROS = ['./', 'estilo.css?v=22', 'app.js?v=22', 'bola.js?v=22', 'config.js', 'manifest.webmanifest', 'icone-campo-180.png', 'icone-campo-192.png'];
+const CAIXA = 'talisma-23';
+const FICHEIROS = ['./', 'estilo.css?v=23', 'app.js?v=23', 'bola.js?v=23', 'config.js', 'manifest.webmanifest', 'icone-campo-180.png', 'icone-campo-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAIXA).then(c => c.addAll(FICHEIROS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('talisma-') && k !== CAIXA).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

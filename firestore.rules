@@ -26,10 +26,12 @@ service cloud.firestore {
           && exists(/databases/$(base)/documents/grupos/$(codigo)/membros/$(request.auth.uid));
         allow create, update: if eu(uid)
           && exists(/databases/$(base)/documents/grupos/$(codigo))
-          && request.resource.data.keys().hasOnly(['nome', 'nS', 'vS', 'nN', 'vN'])
+          && request.resource.data.keys().hasOnly(['nome', 'nS', 'vS', 'nN', 'vN', 'nE', 'vE'])
           && request.resource.data.nome is string
           && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 24
           && n('nS') && n('vS') && n('nN') && n('vN')
+          && request.resource.data.get('nE', 0) is int && request.resource.data.get('nE', 0) <= 200
+          && request.resource.data.get('vE', 0) is int && request.resource.data.get('vE', 0) >= 0 && request.resource.data.get('vE', 0) <= request.resource.data.get('nE', 0)
           && request.resource.data.vS <= request.resource.data.nS
           && request.resource.data.vN <= request.resource.data.nN;
         allow delete: if eu(uid);
@@ -38,6 +40,28 @@ service cloud.firestore {
       function membro() {
         return request.auth != null
           && exists(/databases/$(base)/documents/grupos/$(codigo)/membros/$(request.auth.uid));
+      }
+
+      // Nota do grupo: todos sabem quem já deu nota, mas só vê as notas quem já deu a sua
+      match /notas/{jogo} {
+        function dei() { return exists(/databases/$(base)/documents/grupos/$(codigo)/notas/$(jogo)/de/$(request.auth.uid)); }
+        allow read: if membro();
+        allow create: if membro() && jogo.matches('^[jx][0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['ja']) && request.resource.data.ja.keys().hasOnly([request.auth.uid])
+          && request.resource.data.ja[request.auth.uid] is int;
+        allow update: if membro() && request.resource.data.keys().hasOnly(['ja'])
+          && request.resource.data.ja.diff(resource.data.ja).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.ja.get(request.auth.uid, 0) is int;
+        match /de/{uid} {
+          allow get: if eu(uid) || (membro() && dei());
+          allow list: if membro() && dei();
+          allow create, update: if eu(uid) && membro()
+            && request.resource.data.keys().hasOnly(['nome', 'nota', 'mvp'])
+            && request.resource.data.nome is string && request.resource.data.nome.size() <= 24
+            && request.resource.data.nota is int && request.resource.data.nota >= 1 && request.resource.data.nota <= 10
+            && request.resource.data.mvp is string && request.resource.data.mvp.size() <= 60;
+          allow delete: if eu(uid);
+        }
       }
 
       // Pontos que o grupo já tinha antes de usar a app

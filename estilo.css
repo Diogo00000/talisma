@@ -136,3 +136,7 @@ input[type=range]{background:none;padding:0;min-height:0;height:52px;margin:0;bo
 @media(max-width:350px){#acao .bt{padding:0 15px;font-size:15px}#acao .volta{padding-inline:0}#acao .volta.on{padding-inline:15px}.p span{font-size:13px}.golos p{font-size:20px}.golos .n{width:52px;font-size:60px}.tres b{font-size:48px}.lgd{font-size:13px}.mm{width:44px}.roda li.eu{font-size:50px}}
 @media(min-width:900px){.folha{margin:auto;border-radius:34px}.x{font-size:64px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-old(root),::view-transition-new(root){animation:none!important;transition:none!important}}
+
+/* Nota do grupo e separador Grupo */
+.sit:not(:first-child){margin-top:24px}.nts+dl{margin-top:22px}.ct .pos{min-height:58px}.pos+dl{margin-top:14px}.dois{display:flex;gap:10px}.dois .bt{flex:1}.ct dl+.lp{margin-top:12px}.meio{text-align:center;text-wrap:balance}
+#bGrupo:not(:empty){border-top:1px solid var(--ln);padding:18px 0 12px;text-align:left}#bGrupo h3{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}#bGrupo h3 b{font-size:24px;font-weight:500}#bGrupo p{text-align:center;color:var(--t2);font-size:16px}#bGrupo .lig{display:block;margin:auto;color:#fff}

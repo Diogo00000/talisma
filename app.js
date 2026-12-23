@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=22';
+import { Bola } from './bola.js?v=23';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -431,7 +431,7 @@ $('v-epoca').onclick = e => { const b = e.target.closest('button'); if (!b || !p
 const LETRA = { v: 'V', e: 'E', d: 'D' };
 const placar = j => `${j.adv} ${marcador(j)}`;
 const media = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0;
-let filtro = 'vi', assSorte = '';
+let assSorte = '';
 const carta_ = (t, corpo, sub = '') => `<section class="ct"><h3>${t}</h3>${sub ? `<p class="sb">${sub}</p>` : ''}${corpo}</section>`;
 // Barras de percentagem de vitórias, sempre na mesma escala de 0 a 100
 const barras = l => `<div class="brs">${l.map(([t, c]) => `<div><p><b>${esc(t)}</b><span>${c.v} de ${c.n}</span><strong>${c.p}%</strong></p><div class="tr"><i style="width:${c.p}%"></i></div></div>`).join('')}</div>`;
@@ -440,46 +440,49 @@ const serie = (l, f) => { let m = 0, a = 0; for (const j of l) { a = f(letra(j))
 function pontosSerra(l, W, H) { const m = 7, dx = l.length > 1 ? (W - 2 * m) / (l.length - 1) : 0, e = H / 9.6; return l.map((j, i) => [+(l.length > 1 ? m + i * dx : W / 2).toFixed(1), +(H * .63 - Math.max(-3, Math.min(5, j.gf - j.ga)) * e).toFixed(1)]); }
 function serra(l) { const P = pontosSerra(l, 342, 104), r = l.length > 40 ? 3 : 4.5; return `<svg class="serra" viewBox="0 0 342 104" role="img" aria-label="Diferença de golos em cada jogo"><path d="M0 65.500H342" stroke="#ffffff29" stroke-width="1"/><path d="${curva(P)}" stroke="#ffffff80" stroke-width="1.500"/>${l.map((j, i) => `<circle cx="${P[i][0]}" cy="${P[i][1]}" r="${r}" fill="${COR[letra(j)]}" stroke="none"/>`).join('')}</svg>`; }
 function desenhaSorte(js) {
-  const ass = JSON.stringify(js.map(j => [j.id, j.gf, j.ga, j.log])) + pronto + filtro; if (ass === assSorte) return; assSorte = ass;
-  const T = js.filter(j => j.gf != null), S = T.filter(viu), l = filtro === 'vi' ? S : T, falta = porRegistar(js).length;
-  const cab = `<div class="cab"><div class="tg"><h2>Estatística</h2></div><div class="seg flt">${[['vi', 'Os que vi'], ['todos', 'Todos']].map(([k, t]) => `<button data-f="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div></div>`;
-  if (!l.length) { $('v-sorte').innerHTML = `${cab}<div class="papel desl"><section class="ct so"><h3>Ainda não registaste jogos</h3><p class="sb">Diz onde viste cada jogo e as tuas estatísticas aparecem aqui. São 23 toques, menos de um minuto.</p>${falta ? '<button class="bt ouro" data-a="monte">Registar jogos</button>' : ''}</section></div>`.replace('23 toques', falta + (falta === 1 ? ' toque' : ' toques')); return; }
-  const c = conta(l), e = l.filter(j => letra(j) === 'e').length, d = c.n - c.v - e, gm = l.reduce((s, j) => s + j.gf, 0), gs = l.reduce((s, j) => s + j.ga, 0);
-  const res = [['v', c.v, 'vitória', 'vitórias'], ['e', e, 'empate', 'empates'], ['d', d, 'derrota', 'derrotas']];
-  const cards = [`<section class="ct lg2"><div class="tres"><div><b>${c.n}</b><span>${c.n === 1 ? 'jogo' : 'jogos'}</span></div><div><b>${c.p}%</b><span>vitórias</span></div><div><b>${gm}</b><span>golos</span></div></div>
-    <div class="pilha" role="img" aria-label="${res.map(r => r[1] + ' ' + r[3]).join(', ')}">${res.filter(r => r[1]).map(r => `<i class="${r[0]}" style="flex:${r[1]}"></i>`).join('')}</div><p class="lgd">${res.map(r => `<span><i class="${r[0]}"></i><b>${r[1]}</b> ${r[1] === 1 ? r[2] : r[3]}</span>`).join('')}</p></section>`];
-  cards.push(carta_('A tua montanha', serra(l), 'Cada ponto é um jogo. Quanto mais alto, maior a diferença de golos.'));
-  if (filtro === 'vi') { const o = ['estadio', 'casa', 'cafe'].map(k => [LOCAIS[k], conta(S.filter(j => j.log.local === k))]).filter(x => x[1].n); cards.push(carta_('Vitórias por sítio', barras(o), 'Onde estavas quando o Sporting ganhou.')); }
+  const ass = JSON.stringify(js.map(j => [j.id, j.gf, j.ga, j.log])) + pronto; if (ass === assSorte) return; assSorte = ass;
+  // A época conta com todos os jogos; o que é da pessoa conta só com os que ela viu
+  const l = js.filter(j => j.gf != null), S = l.filter(viu), falta = porRegistar(js).length, c = conta(l), soma = (x, k) => x.reduce((s, j) => s + j[k], 0);
+  const e = l.filter(j => letra(j) === 'e').length, d = c.n - c.v - e, res = [['v', c.v, 'vitória', 'vitórias'], ['e', e, 'empate', 'empates'], ['d', d, 'derrota', 'derrotas']];
+  const tres = x => `<div class="tres">${x.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')}</div>`, dl = x => `<dl>${x.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  const cards = [`<section class="ct lg2">${tres([[c.n, 'jogos'], [c.p + '%', 'vitórias'], [soma(l, 'gf'), 'golos']])}
+    <div class="pilha" role="img" aria-label="${res.map(r => r[1] + ' ' + r[3]).join(', ')}">${res.filter(r => r[1]).map(r => `<i class="${r[0]}" style="flex:${r[1]}"></i>`).join('')}</div><p class="lgd">${res.map(r => `<span><i class="${r[0]}"></i><b>${r[1]}</b> ${r[1] === 1 ? r[2] : r[3]}</span>`).join('')}</p></section>`,
+    carta_('A montanha da época', serra(l), 'Cada ponto é um jogo. Quanto mais alto, maior a diferença de golos.')];
+  if (!S.length) cards.push(carta_('A tua época', falta ? '<button class="bt ouro largo" data-a="monte">Registar jogos</button>' : '', 'Diz onde viste cada jogo e aparecem aqui as tuas idas ao estádio, a companhia e as tuas escolhas.'));
+  else {
+    const E = S.filter(j => j.log.local === 'estadio'), O = S.filter(j => j.log.local !== 'estadio'), a = conta(E), b = conta(O);
+    const sitios = ['estadio', 'casa', 'cafe'].map(k => [LOCAIS[k], conta(S.filter(j => j.log.local === k))]).filter(x => x[1].n);
+    const frase = a.n < 3 || b.n < 3 ? '' : a.p > b.p ? 'O Sporting ganha mais contigo lá.' : a.p < b.p ? 'O Sporting ganha mais quando vês de longe.' : 'Lá ou de longe, dá no mesmo.';
+    cards.push(carta_('Tu no estádio', (E.length ? tres([[a.n, a.n === 1 ? 'vez' : 'vezes'], [a.p + '%', 'vitórias'], [soma(E, 'gf'), 'golos ao vivo']]) : '') + `<div class="sit">${barras(sitios)}</div>`, E.length ? frase : 'Ainda não registaste nenhuma ida esta época.'));
+    const g = {}; S.forEach(j => (j.log.quem || []).forEach(q => { const k = q.toLocaleLowerCase('pt'); (g[k] ??= { t: q, l: [] }).l.push(j); }));
+    const p = Object.values(g).map(x => [x.t, conta(x.l)]).sort((x, y) => y[1].n - x[1].n || y[1].p - x[1].p).slice(0, 6);
+    cards.push(carta_('Com quem', p.length ? barras(p) : '', p.length ? 'Vitórias do Sporting com cada companhia.' : 'Junta a companhia a um jogo, na Época, e ela aparece aqui.'));
+    const R = S.filter(j => j.log.nota), m = {}; S.forEach(j => j.log.mvp && (m[j.log.mvp] = (m[j.log.mvp] || 0) + 1));
+    const mm = Object.entries(m).sort((x, y) => y[1] - x[1]), o = [...R].sort((x, y) => y.log.nota - x.log.nota || (y.gf - y.ga) - (x.gf - x.ga)), me = mm.filter(x => x[1] === mm[0][1]);
+    const esc_ = [o.length && ['O teu jogo', `${placar(o[0])}, nota ${o[0].log.nota}`], o.length > 1 && o.at(-1).log.nota < 6 && ['A maior desilusão', `${placar(o.at(-1))}, nota ${o.at(-1).log.nota}`], me.length && ['O teu jogador', me.length > 2 ? 'Empate entre ' + me.length : `${me.map(x => x[0]).join(' e ')} (${me[0][1]})`]].filter(Boolean);
+    cards.push(carta_('As tuas escolhas', esc_.length ? (R.length ? `<div class="nts">${R.slice(-12).map(j => `<button data-id="${esc(j.id)}" aria-label="${esc(placar(j))}, nota ${+j.log.nota}"><b>${+j.log.nota}</b><i class="${letra(j)}" style="height:${+j.log.nota * 9}px"></i></button>`).join('')}</div>` : '') + dl(esc_) : '', R.length ? `Nota média de ${num(media(R.map(j => j.log.nota)))} em ${plural(R.length)}. A cor é a do resultado.` : esc_.length ? '' : 'Dá nota aos jogos e escolhe o melhor em campo, na Época.'));
+  }
   cards.push(carta_('Em casa e fora', barras([['casa', 'Em casa'], ['fora', 'Fora'], ['neutro', 'Campo neutro']].map(([k, t]) => [t, conta(l.filter(j => j.onde === k))]).filter(x => x[1].n))));
   const cs = [...new Set(l.map(j => j.comp))].map(k => { const x = l.filter(j => j.comp === k), y = conta(x), z = x.filter(j => letra(j) === 'e').length; return [k, y.n, y.v, z, y.n - y.v - z]; }).sort((a, b) => b[1] - a[1]);
   cards.push(carta_('Por competição', `<table><thead><tr><th scope="col">Competição</th>${[['J', 'Jogos'], ['V', 'Vitórias'], ['E', 'Empates'], ['D', 'Derrotas']].map(([a, b]) => `<th scope="col"><abbr title="${b}">${a}</abbr></th>`).join('')}</tr></thead><tbody>${cs.map(r => `<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).map(n => `<td>${n}</td>`).join('')}</tr>`).join('')}</tbody></table>`));
-  if (filtro === 'vi') {
-    const g = {}; S.forEach(j => (j.log.quem || []).forEach(q => { const k = q.toLocaleLowerCase('pt'); (g[k] ??= { t: q, l: [] }).l.push(j); }));
-    const p = Object.values(g).map(x => [x.t, conta(x.l)]).sort((a, b) => b[1].n - a[1].n || b[1].p - a[1].p).slice(0, 6);
-    cards.push(carta_('Com quem vês', p.length ? barras(p) : '<p class="sb">Junta a companhia a um jogo, na Época, e ela aparece aqui.</p>', p.length ? 'Percentagem de vitórias com cada pessoa.' : ''));
-    const R = S.filter(j => j.log.nota);
-    if (R.length) cards.push(carta_('As tuas notas', `<div class="nts">${R.slice(-12).map(j => `<button data-id="${esc(j.id)}" aria-label="${esc(placar(j))}, nota ${+j.log.nota}"><b>${+j.log.nota}</b><i class="${letra(j)}" style="height:${+j.log.nota * 9}px"></i></button>`).join('')}</div>`, `Média de ${num(media(R.map(j => j.log.nota)))} em ${plural(R.length)}. A cor é a do resultado.`));
-  }
-  const dif = [...l].sort((a, b) => (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf), mv = dif[0], pd = dif.at(-1), [sp] = serie(l, x => x !== 'd'), [sv] = serie(l, x => x === 'v'), m = {};
-  S.forEach(j => j.log.mvp && (m[j.log.mvp] = (m[j.log.mvp] || 0) + 1)); const mm = Object.entries(m).sort((a, b) => b[1] - a[1])[0];
-  const rec = [letra(mv) === 'v' && ['Maior vitória', placar(mv), mv.id], letra(pd) === 'd' && ['Pior derrota', placar(pd), pd.id], ['Vitórias seguidas', sv], ['Maior série sem perder', sp], ['Sem sofrer golos', plural(l.filter(j => !j.ga).length)], filtro === 'vi' && mm && ['O teu melhor em campo', `${mm[0]} (${mm[1]})`]].filter(Boolean);
-  cards.push(carta_('Recordes', `<dl>${rec.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`));
-  guardaCorrer($('v-sorte'), () => $('v-sorte').innerHTML = `${cab}<div class="papel desl">${cards.join('')}<button class="bt ouro largo" data-a="partilha">Partilhar a minha época</button></div>`);
+  const dif = [...l].sort((a, b) => (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf), mv = dif[0], pd = dif.at(-1), [sp] = serie(l, x => x !== 'd'), [sv] = serie(l, x => x === 'v');
+  cards.push(carta_('Recordes', dl([letra(mv) === 'v' && ['Maior vitória', placar(mv)], letra(pd) === 'd' && ['Pior derrota', placar(pd)], ['Vitórias seguidas', sv], ['Maior série sem perder', sp], ['Sem sofrer golos', plural(l.filter(j => !j.ga).length)]].filter(Boolean))));
+  guardaCorrer($('v-sorte'), () => $('v-sorte').innerHTML = `<div class="tg"><h2>Estatística</h2></div><div class="papel desl">${cards.join('')}<button class="bt ouro largo" data-a="partilha">Partilhar a minha época</button></div>`);
 }
 $('v-sorte').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return; const { a, f, id } = b.dataset;
-  if (f) { filtro = f; desenhaSorte(jogos()); $('v-sorte').querySelector('.desl').scrollTop = 0; } else if (a === 'monte') abreMonte(); else if (a === 'partilha') partilha(b); else if (id) abre(id);
+  const b = e.target.closest('button'); if (!b) return; const { a, id } = b.dataset;
+  if (a === 'monte') abreMonte(); else if (a === 'partilha') partilha(b); else if (id) abre(id);
 };
 
 // Cartão para partilhar, com a montanha da época
 async function cartao() {
-  const l = jogos().filter(j => j.gf != null && (filtro === 'todos' || viu(j))), x = conta(l), c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, g = c.getContext('2d');
+  const l = jogos().filter(j => j.gf != null), x = conta(l), idas = l.filter(j => j.log?.local === 'estadio').length, c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, g = c.getContext('2d');
   await Promise.all([250, 600].map(p => document.fonts.load(p + ' 100px Geist'))); g.fillStyle = '#07100d'; g.fillRect(0, 0, W, H);
   for (const [cx, cy, r, k] of [[0, 190, 850, '0,168,107'], [1100, 820, 800, '255,210,31']]) { const q = g.createRadialGradient(cx, cy, 0, cx, cy, r); q.addColorStop(0, `rgba(${k},${k[0] === '0' ? .65 : .42})`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(0, 0, W, H); }
   const txt = (t, tx, y, f, cor = '#fff', ls = 0) => { g.font = f + ' Geist, sans-serif'; g.fillStyle = cor; g.letterSpacing = ls + 'px'; g.fillText(t, tx, y); };
   txt('A minha época', 88, 230, '600 128px', '#fff', -6);
   g.save(); g.translate(78, 390); g.scale(2.7, 2.7); g.strokeStyle = '#ffffff29'; g.lineWidth = 1; g.stroke(new Path2D('M0 94.500H342')); g.strokeStyle = '#ffffff80'; g.lineWidth = 1.5; const P = pontosSerra(l, 342, 150); g.stroke(new Path2D(curva(P))); l.forEach((j, i) => { g.fillStyle = COR[letra(j)]; g.beginPath(); g.arc(P[i][0], P[i][1], 4.500, 0, 7); g.fill(); }); g.restore();
-  [[x.n, filtro === 'vi' ? 'jogos vistos' : 'jogos', 88], [x.p + '%', 'vitórias', 420], [l.reduce((s, j) => s + j.gf, 0), 'golos', 800]].forEach(([n, t, tx]) => { txt(n, tx - 6, 1080, '250 168px', '#fff', -10); txt(t, tx, 1140, '400 42px', '#ffffffb8'); });
+  [idas ? [idas, idas === 1 ? 'ida ao estádio' : 'idas ao estádio', 88] : [x.n, 'jogos', 88], [x.p + '%', 'vitórias', 440], [l.reduce((s, j) => s + j.gf, 0), 'golos', 800]].forEach(([n, t, tx]) => { txt(n, tx - 6, 1080, '250 168px', '#fff', -10); txt(t, tx, 1140, '400 42px', '#ffffffb8'); });
   txt('Dia de Jogo', 88, 1270, '600 48px', '#fff', -1);
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
@@ -493,6 +496,89 @@ async function partilha(b) {
   } catch (e) { if (e.name === 'NotAllowedError') b.textContent = 'Imagem pronta, toca para partilhar'; else if (e.name !== 'AbortError') { console.error(e); avisa('Não consegui criar a imagem.'); } }
 }
 
+// ---------- Nota do grupo ----------
+// notas/{jogo} diz só quem já deu nota (ja: pessoa -> hora). A nota em si está em notas/{jogo}/de/{pessoa}, e o Firebase só a mostra a quem já deu a sua
+let quemDeu = {}, notasDe = {}, paraNotas = null, notasErro = '', notasCertas = false, logsCertos = false;
+const refNota = id => F.doc(fs, 'grupos', perfil.grupo, 'notas', id);
+const partilhavel = j => j.gf != null && viu(j) && j.log.nota && j.log.part;
+const outrosDeram = id => Object.keys(quemDeu[id] || {}).filter(u => u !== user?.uid && membros.some(m => m.id === u));
+const jaDei = id => !!quemDeu[id]?.[user?.uid];
+function ligaNotas() {
+  const cod = perfil.grupo; paraNotas?.(); quemDeu = {}; notasDe = {}; notasErro = ''; notasCertas = false;
+  paraNotas = F.onSnapshot(F.collection(fs, 'grupos', cod, 'notas'), { includeMetadataChanges: true }, s => {
+    // Enquanto a minha nota não chegar ao servidor, ele ainda não mostra as dos outros
+    quemDeu = Object.fromEntries(s.docs.map(d => [d.id, d.metadata.hasPendingWrites ? quemDeu[d.id] : d.data().ja]).filter(x => x[1]));
+    notasCertas = !s.metadata.fromCache && !s.metadata.hasPendingWrites; if (notasCertas) sincNotas(jogos());
+    if ($('dBilhete').open && bj) leNotas(bj.id).then(() => pintaNotas()); redesenha();
+  }, e => { console.error(e); notasErro = e.code === 'permission-denied' ? 'A nota do grupo fica ativa quando quem gere a app publicar as regras novas no Firebase.' : 'Não consegui ler as notas do grupo.'; redesenha(); });
+}
+// Leva para o grupo as notas partilhadas e tira de lá as que foram apagadas
+let aSinc = false;
+async function sincNotas(js) {
+  if (aSinc || !notasCertas || !logsCertos || !pronto || !grupo || !navigator.onLine) return; aSinc = true; const uid = user.uid;
+  try {
+    for (const j of js.filter(j => partilhavel(j) && quemDeu[j.id]?.[uid] !== j.log.part)) {
+      const b = F.writeBatch(fs); b.set(F.doc(refNota(j.id), 'de', uid), { nome: perfil.nome, nota: j.log.nota, mvp: (j.log.mvp || '').slice(0, 60) }); b.set(refNota(j.id), { ja: { [uid]: j.log.part } }, { merge: true }); await b.commit();
+    }
+    for (const id of Object.keys(quemDeu)) if (quemDeu[id][uid] && !js.some(j => j.id === id && partilhavel(j))) await tiraNota(id);
+  } catch (e) { console.error(e); } finally { aSinc = false; }
+}
+function tiraNota(id) { const b = F.writeBatch(fs); b.delete(F.doc(refNota(id), 'de', user.uid)); b.update(refNota(id), { ['ja.' + user.uid]: F.deleteField() }); return b.commit(); }
+const tiraNotas = async () => { for (const id of Object.keys(quemDeu)) if (quemDeu[id][user.uid]) await tiraNota(id); };
+async function leNotas(id) {
+  if (!jaDei(id)) { delete notasDe[id]; return false; } const v = JSON.stringify(quemDeu[id]); if (notasDe[id]?.v === v) return false;
+  const antes = notasDe[id]; notasDe[id] = { v, l: antes?.l || null };
+  try { const l = (await F.getDocs(F.collection(refNota(id), 'de'))).docs.map(d => ({ ...d.data(), u: d.id })); if (notasDe[id]?.v === v) notasDe[id].l = l; return true; }
+  catch (e) { console.error(e); if (notasDe[id]?.v === v) notasDe[id].v = ''; return false; }
+}
+let aLer = false;
+async function leTodas() { if (aLer || notasErro) return; aLer = true; try { const r = await Promise.all(Object.keys(quemDeu).map(leNotas)); if (r.some(Boolean)) redesenha(); } finally { aLer = false; } }
+const mediaDe = l => media(l.map(x => x.nota));
+const notasHtml = l => `<ul class="votos">${[...l].sort((a, b) => b.nota - a.nota).map(x => `<li><span>${x.u === user.uid ? 'Tu' : esc(nomeDe(x.u, x.nome))}</span><b>${+x.nota}</b>${x.mvp ? `<small>${esc(x.mvp)}</small>` : ''}</li>`).join('')}</ul>`;
+const deram = id => { const o = outrosDeram(id).map(u => nomeDe(u)); return o.length ? `${juntos(o)} já ${o.length === 1 ? 'deu' : 'deram'} nota.` : ''; };
+// Na ficha do jogo
+function pintaNotas() {
+  const c = $('bGrupo'); if (!c || !bj) return; const l = notasDe[bj.id]?.l, o = outrosDeram(bj.id);
+  c.innerHTML = !grupo || notasErro || !viu(bj) ? '' : jaDei(bj.id) ? (l?.length > 1 ? `<h3>Nota do grupo<b>${num(mediaDe(l))}</b></h3>${notasHtml(l)}` : l && !o.length ? '<p class="fino">Do grupo, só tu deste nota.</p>' : '') : o.length ? `<p>${esc(deram(bj.id))}<br>${bj.log.nota ? 'A tua ainda só tu a vês.' : 'Dá a tua para veres.'}</p><button class="lig" data-da>${bj.log.nota ? 'Partilhar a minha' : 'Dar nota'}</button>` : '';
+}
+async function daNota(id) {
+  const j = jogos().find(x => x.id === id); if (!j || !pronto) return;
+  if (viu(j) && j.log.nota && !j.log.part) { const d = { ...j.log, part: Date.now() }; if (await poeLog(id, d, t => avisa(t))) { logs = { ...logs, [id]: d }; desenha(); sincNotas(jogos()); } }
+  else { $('dBilhete').close(); abreFluxo(id, viu(j) && j.gf != null ? 'nota' : 'onde'); }
+}
+const antigas = () => jogos().filter(j => j.gf != null && viu(j) && j.log.nota && !j.log.part);
+async function partilhaAntigas(b) { b.disabled = true; for (const j of antigas()) { const d = { ...j.log, part: Date.now() }; if (!await poeLog(j.id, d, t => avisa(t))) break; logs = { ...logs, [j.id]: d }; } desenha(); sincNotas(jogos()); }
+function abreNotas() {
+  const l = jogos().filter(j => notasDe[j.id]?.l).reverse();
+  $('noLista').innerHTML = l.map(j => `<div class="bloco"><p class="cima"><span>${esc(placar(j))}, ${esc(curto(j))}</span><span>média ${num(mediaDe(notasDe[j.id].l))}</span></p>${notasHtml(notasDe[j.id].l)}</div>`).join(''); $('dNotas').showModal();
+}
+// Quem acerta melhor nos palpites: erro médio e para que lado foge
+function olho() {
+  const t = {}; for (const [id, d] of Object.entries(esp)) if (id !== 'inicio' && Number.isInteger(d.oficial)) for (const [u, x] of Object.entries(d.votos || {})) (t[u] ??= { u, nome: x.nome, d: [], id: [] }, t[u].d.push(x.n - d.oficial), t[u].id.push(id));
+  return Object.values(t).map(x => ({ ...x, erro: Math.round(media(x.d.map(Math.abs))), lado: Math.round(media(x.d)) })).sort((a, b) => a.erro - b.erro);
+}
+function grupoHtml() {
+  const js = jogos(), pos = (i, u, nome, em, v) => `<div class="pos"><span class="lu">${i}</span><h3>${esc(nome)}${u === user.uid ? '<small>tu</small>' : ''}<em>${em}</em></h3><span class="pt">${v}</span></div>`, s = [];
+  // Último jogo
+  if (notasErro) s.push(carta_('Nota do grupo', '', esc(notasErro)));
+  else {
+    const j = js.filter(x => (x.gf != null || new Date() - quando(x) > 6600000) && x.log?.local !== 'nao').at(-1), l = j && notasDe[j.id]?.l;
+    if (j) s.push(carta_(esc(j.gf == null ? j.adv : placar(j)), jaDei(j.id) ? (l ? notasHtml(l) : '') : `<button class="bt ouro largo" data-nota="${esc(j.id)}">${j.log?.nota ? 'Partilhar a minha nota' : 'Dar nota'}</button>`,
+      jaDei(j.id) ? (l?.length > 1 ? `Média do grupo: ${num(mediaDe(l))}` : 'Do grupo, só tu deste nota.') : outrosDeram(j.id).length ? esc(deram(j.id)) + ' Dá a tua para veres.' : 'Ainda ninguém deu nota.'));
+    let fora = 0; try { fora = localStorage.getItem('dj-antigas') === user.uid; } catch { /* sem memória */ } const an = antigas().filter(x => x.id !== j?.id).length;
+    if (an && !fora) s.push(carta_(an === 1 ? 'Tens 1 nota de antes' : `Tens ${an} notas de antes`, '<div class="dois"><button class="bt vazio" data-a="dispensa">Agora não</button><button class="bt ouro" data-a="antigas">Partilhar</button></div>', 'Só tu as vês. Se as partilhares, contam para o jogo e o jogador do ano.'));
+    const N = js.filter(x => notasDe[x.id]?.l), com = N.filter(x => notasDe[x.id].l.length > 1).sort((a, b) => mediaDe(notasDe[b.id].l) - mediaDe(notasDe[a.id].l)), v = {};
+    for (const x of N) for (const n of notasDe[x.id].l) if (n.mvp) v[n.mvp] = (v[n.mvp] || 0) + 1;
+    const mv = Object.entries(v).sort((a, b) => b[1] - a[1]), me = mv.filter(x => x[1] === mv[0][1]);
+    if (com.length) s.push(carta_('Os melhores do ano', `<dl><div><dt>Jogo</dt><dd>${esc(placar(com[0]))}, média ${num(mediaDe(notasDe[com[0].id].l))}</dd></div>${me.length ? `<div><dt>Jogador</dt><dd>${me.length > 2 ? 'Empate entre ' + me.length : `${esc(me.map(x => x[0]).join(' e '))}, ${me[0][1] === 1 ? '1 voto' : me[0][1] + ' votos'}`}</dd></div>` : ''}</dl>${linhaP('notas', 'Todas as notas', N.length)}`, 'Contam os jogos a que já deste nota.'));
+  }
+  const e = membros.filter(m => Number.isInteger(m.nE)).sort((a, b) => b.nE - a.nE || b.vE / b.nE - a.vE / a.nE), sem = membros.filter(m => !Number.isInteger(m.nE)).map(m => m.nome);
+  s.push(carta_('Quem vai mais ao estádio', e.map(m => pos(1 + e.filter(x => x.nE > m.nE).length, m.id, m.nome, m.nE ? `${Math.round(100 * m.vE / m.nE)}% de vitórias lá` : 'Ainda não foi esta época', m.nE)).join(''), !e.length ? 'Fica ativo quando quem gere a app publicar as regras novas no Firebase.' : sem.length ? `Falta ${esc(juntos(sem))} abrir a versão nova da app.` : ''));
+  const o = olho(), todos = o.flatMap(x => x.d.map((d, i) => ({ x, d: Math.abs(d), id: x.id[i] }))).sort((a, b) => a.d - b.d)[0], jt = todos && js.find(x => x.id === todos.id);
+  s.push(carta_('Quem tem melhor olho', o.map(x => pos(1 + o.filter(y => y.erro < x.erro).length, x.u, nomeDe(x.u, x.nome), Math.abs(x.lado) < 500 ? 'Não foge para nenhum lado' : x.lado > 0 ? 'Costuma dizer a mais' : 'Costuma dizer a menos', mil(x.erro))).join('') + (todos ? `<dl><div><dt>O mais certeiro</dt><dd>${esc(nomeDe(todos.x.u, todos.x.nome))}, ${todos.d ? 'a ' + mil(todos.d) : 'em cheio'}${jt ? ' (' + esc(jt.adv) + ')' : ''}</dd></div></dl>` : ''), o.length ? 'Erro médio nos palpites, em espectadores.' : 'Aparece depois do primeiro jogo com palpites e número oficial.'));
+  return `<div class="desl">${s.join('')}</div>`;
+}
+
 // ---------- Grupo ----------
 let convite = '', aba = 'palpites';
 const erroG = t => { $('gErro').textContent = $('ogErro').textContent = t; if (t && !janela()) avisa(t); };
@@ -501,20 +587,18 @@ function abreEntraG(novo) { erroG(''); $('egTit').textContent = novo ? 'Criar um
 function abreOpG() { erroG(''); $('ogTit').textContent = grupo?.nome || 'O teu grupo'; $('gCodigo').textContent = perfil.grupo; $('gSai').textContent = 'Sair do grupo'; $('gSai').dataset.c = ''; $('dOpG').showModal(); }
 $('v-grupo').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const { a, aba: ab, pa, of } = b.dataset, j = jogos().find(x => x.id === (pa || of));
-  if (ab) { aba = ab; desenhaGrupo(); } else if (j) abrePalpite(j, !!of); else if (a === 'criar') abreEntraG(true); else if (a === 'entrar') abreEntraG(false); else if (a === 'opcoes') abreOpG(); else if (a === 'hist') abreHist();
+  if (ab) { aba = ab; desenhaGrupo(); const r = $('v-grupo').querySelector('.rank,.desl'); if (r) r.scrollTop = 0; } else if (b.dataset.nota) daNota(b.dataset.nota); else if (a === 'notas') abreNotas(); else if (a === 'antigas') partilhaAntigas(b); else if (a === 'dispensa') { try { localStorage.setItem('dj-antigas', user.uid); } catch { /* sem memória */ } desenhaGrupo(); } else if (j) abrePalpite(j, !!of); else if (a === 'criar') abreEntraG(true); else if (a === 'entrar') abreEntraG(false); else if (a === 'opcoes') abreOpG(); else if (a === 'hist') abreHist();
 };
 function desenhaGrupo() {
-  const v = $('v-grupo'), corre = v.querySelector('.rank')?.scrollTop || 0;
+  const v = $('v-grupo'), corre = v.querySelector('.rank,.desl')?.scrollTop || 0;
   if (!perfil?.grupo) {
     const c = proxCasa();
     v.innerHTML = `<div class="tg"><h2>Palpites</h2></div><p class="intro">Quantos espectadores estão no estádio? Nos jogos em casa, quem ficar mais perto ganha 1 ponto.</p>${c ? `<div class="palpite"><p>${textoConta(c)}</p><span class="c pconta"></span><h3>${esc(c.adv)}</h3><p>${esc(quandoTxt(c))}</p></div>` : ''}
       <div class="fundo"><button class="bt ouro" data-a="criar">Criar um grupo</button><button class="bt vazio" data-a="entrar">Tenho um código</button></div>`;
     return relogio();
   }
-  const l = membros.map(m => ({ ...m, ok: m.nS >= 5, p: m.nS ? Math.round(100 * m.vS / m.nS) : 0 })).sort((a, b) => b.ok - a.ok || (a.ok ? b.p - a.p : 0) || b.nS - a.nS || String(a.nome).localeCompare(b.nome, 'pt'));
-  const vit = `<p class="intro">Vitórias do Sporting nos jogos que cada um viu. Mínimo de 5 jogos.</p><div class="rank">${l.map((m, i) => `<div class="pos"><span class="lu">${m.ok ? i + 1 : ''}</span><h3>${esc(m.nome)}${m.id === user?.uid ? '<small>tu</small>' : ''}<em>${m.ok ? `${+m.vS} vitórias em ${plural(+m.nS)}` : `Falta${5 - m.nS === 1 ? '' : 'm'} ${plural(5 - m.nS)} para entrar`}</em></h3><span class="pt">${m.ok ? m.p + '%' : ''}</span></div>`).join('')}</div>`;
-  v.innerHTML = `<div class="tg"><h2>${esc(grupo?.nome || 'O teu grupo')}</h2><button class="bt vazio" data-a="opcoes">Grupo</button></div><div class="seg abas">${[['palpites', 'Palpites'], ['vitorias', 'Vitórias']].map(([k, t]) => `<button data-aba="${k}" aria-pressed="${aba === k}">${t}</button>`).join('')}</div>${aba === 'palpites' ? palpitesHtml() : vit}`;
-  const r = v.querySelector('.rank'); if (r) r.scrollTop = corre; relogio();
+  v.innerHTML = `<div class="tg"><h2>${esc(grupo?.nome || 'O teu grupo')}</h2><button class="mais" data-a="opcoes" aria-label="Opções do grupo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></button></div><div class="seg abas">${[['palpites', 'Palpites'], ['grupo', 'Grupo']].map(([k, t]) => `<button data-aba="${k}" aria-pressed="${aba === k}">${t}</button>`).join('')}</div>${aba === 'palpites' ? palpitesHtml() : grupoHtml()}`;
+  const r = v.querySelector('.rank,.desl'); if (r) r.scrollTop = corre; relogio(); if (aba === 'grupo' && vista === 'grupo') leTodas();
 }
 $('fJunta').onsubmit = junta; $('fCria').onsubmit = cria;
 $('gConvida').onclick = () => convida(); $('gSai').onclick = () => saiGrupo(); $('gPontos').onclick = () => { $('dOpG').close(); abrePontos(); };
@@ -522,12 +606,14 @@ let ultimo = '';
 async function sincroniza(js) {
   if (!pronto || !perfil?.grupo || !grupo) return;
   const f = js.filter(j => j.gf != null && j.log?.local), s = conta(f.filter(viu)), n = conta(f.filter(j => !viu(j)));
-  const d = { nome: perfil.nome, nS: s.n, vS: s.v, nN: n.n, vN: n.v }, k = perfil.grupo + JSON.stringify(d);
+  const es = conta(f.filter(j => j.log.local === 'estadio')), b = { nome: perfil.nome, nS: s.n, vS: s.v, nN: n.n, vN: n.v }, d = { ...b, nE: es.n, vE: es.v }, k = perfil.grupo + JSON.stringify(d);
   if (k === ultimo) return; ultimo = k;
-  try { await F.setDoc(F.doc(fs, 'grupos', perfil.grupo, 'membros', user.uid), d); } catch (e) { console.error(e); ultimo = ''; }
+  const r = F.doc(fs, 'grupos', perfil.grupo, 'membros', user.uid);
+  // Com as regras antigas do Firebase, as idas ao estádio ainda não passam
+  try { await F.setDoc(r, d).catch(e => { if (e.code !== 'permission-denied') throw e; return F.setDoc(r, b); }); } catch (e) { console.error(e); ultimo = ''; }
 }
 async function ligaGrupo() {
-  paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; esp = {}; meus = {}; membros = []; grupo = null; ultimo = ''; desenhaGrupo();
+  paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; paraNotas?.(); paraNotas = null; quemDeu = {}; notasDe = {}; notasCertas = false; esp = {}; meus = {}; membros = []; grupo = null; ultimo = ''; desenhaGrupo();
   const cod = perfil?.grupo, uid = user?.uid; if (!cod) return;
   try {
     const g = await F.getDoc(F.doc(fs, 'grupos', cod)); if (user?.uid !== uid || perfil?.grupo !== cod) return;
@@ -537,7 +623,7 @@ async function ligaGrupo() {
     if (!(await F.getDoc(eu).catch(() => null))?.exists()) await F.setDoc(eu, { nome: perfil.nome, nS: 0, vS: 0, nN: 0, vN: 0 });
     if (user?.uid !== uid || perfil?.grupo !== cod) return;
     paraGrupo = F.onSnapshot(F.collection(fs, 'grupos', cod, 'membros'), s => { membros = s.docs.map(d => ({ ...d.data(), id: d.id })); desenhaGrupo(); }, e => { console.error(e); erroG('Não consegui ler a classificação.'); });
-    ligaEsp(); desenha();
+    ligaEsp(); ligaNotas(); desenha();
   } catch (e) { console.error(e); erroG('Não consegui abrir o grupo. Verifica a ligação.'); }
 }
 const gravaPerfil = d => F.setDoc(F.doc(fs, 'utilizadores', user.uid), d);
@@ -560,14 +646,14 @@ async function convida() {
 }
 async function saiGrupo() {
   const b = $('gSai'); if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'Confirmar saída'; return; }
-  const c = perfil.grupo, p = { ...perfil, grupo: null }; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null;
-  if (await grava(async () => { await F.deleteDoc(F.doc(fs, 'grupos', c, 'membros', user.uid)); await gravaPerfil(p); }, erroG)) perfil = p; $('dOpG').close(); ligaGrupo();
+  const c = perfil.grupo, p = { ...perfil, grupo: null }; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; paraNotas?.(); paraNotas = null; notasCertas = false;
+  if (await grava(async () => { await tiraNotas(); await F.deleteDoc(F.doc(fs, 'grupos', c, 'membros', user.uid)); await gravaPerfil(p); }, erroG)) perfil = p; $('dOpG').close(); ligaGrupo();
 }
 
 function desenha() {
   if (!user) return; const js = jogos();
   $('bConta').textContent = (perfil?.nome || user.email || '?')[0].toUpperCase();
-  desenhaHoje(js); desenhaEpoca(js); desenhaSorte(js); desenhaGrupo(); sincroniza(js); if (pronto) copia.poe(user.uid);
+  desenhaHoje(js); desenhaEpoca(js); desenhaSorte(js); desenhaGrupo(); sincroniza(js); sincNotas(js); if (pronto) copia.poe(user.uid);
 }
 
 // ---------- Registo passo a passo ----------
@@ -601,7 +687,7 @@ function passo_(foco = true) {
     d.gf ??= 0; d.ga ??= 0;
   }
   if (p === 'nota') {
-    c.innerHTML = `<div class="nota"><span class="n" id="notaN">${d.nota ?? '?'}</span><p id="notaT">${d.nota ? NOTAS[d.nota] : 'Arrasta para dar nota'}</p></div><input type="range" id="notaR" min="1" max="10" step="1" value="${d.nota ?? 5}" aria-label="Nota do jogo">`;
+    c.innerHTML = `<div class="nota"><span class="n" id="notaN">${d.nota ?? '?'}</span><p id="notaT">${d.nota ? NOTAS[d.nota] : 'Arrasta para dar nota'}</p></div><input type="range" id="notaR" min="1" max="10" step="1" value="${d.nota ?? 5}" aria-label="Nota do jogo">${grupo && !notasErro ? '<p class="fino meio">Cada pessoa do grupo só vê a tua nota e o teu melhor em campo depois de dar a sua.</p>' : ''}`;
     const r = $('notaR'), f = () => { d.nota = +r.value; $('notaN').textContent = d.nota; $('notaT').textContent = NOTAS[d.nota]; r.setAttribute('aria-valuetext', d.nota + ', ' + NOTAS[d.nota]); }; r.oninput = f; r.onclick = f;
   }
   if (p === 'mvp') {
@@ -636,13 +722,17 @@ function impacto(j, era) {
 }
 async function guardaFluxo(botao) {
   const { j, d } = fx; if (!d.local) return;
-  const fim = j.gf != null || comecou(j), limpo = { local: d.local, nota: d.nota ?? null, mvp: (d.mvp || '').trim(), quem: d.quem, com: (d.com || '').trim() };
+  const fim = j.gf != null || comecou(j), limpo = { local: d.local, nota: d.nota ?? null, mvp: (d.mvp || '').trim(), quem: d.quem, com: (d.com || '').trim(), part: null };
   if (d.local === 'nao') Object.assign(limpo, { nota: null, mvp: '', quem: [] });
   if (!j.oficial && fim && Number.isInteger(d.gf) && Number.isInteger(d.ga)) { limpo.gf = d.gf; limpo.ga = d.ga; }
+  // Só vai para o grupo a nota dada ou mudada agora; as de antes continuam privadas até a pessoa as partilhar
+  if (limpo.nota) limpo.part = j.log?.nota === limpo.nota && (j.log.mvp || '') === limpo.mvp ? j.log.part ?? null : grupo && !notasErro ? Date.now() : null;
   $('fSeg').disabled = $('fJa').disabled = true;
   const ok = await poeLog(j.id, limpo, t => $('fErro').textContent = t); $('fSeg').disabled = $('fJa').disabled = false;
   if (!ok) return; const era = efeito(d.local, j.id); logs = { ...logs, [j.id]: limpo }; const novo = !j.log?.local || j.gf == null; fx = null; rascunhos.delete(j.id); guardado('dFluxo', botao); desenha();
   if (fim && vista === 'hoje') setTimeout(() => celebra(j.id), 850);
+  // Acabou de dar nota e há mais: mostra logo as dos outros
+  if (limpo.part && limpo.part !== j.log?.part && !notasErro && outrosDeram(j.id).length) return setTimeout(() => { if (!janela()) abreBilhete(jogos().find(x => x.id === j.id)); }, 1650);
   if (ok === 'ok') avisa(fim && novo ? impacto(jogos().find(x => x.id === j.id), era) : 'Guardado.');
 }
 $('fFluxo').onsubmit = e => { e.preventDefault(); const ps = passos(), i = ps.indexOf(fx.p); if (i < ps.length - 1) { fx.p = ps[i + 1]; passo_(); } else guardaFluxo($('fSeg')); };
@@ -694,10 +784,11 @@ let bj = null;
 function abreBilhete(j) {
   bj = j; const l = j.log; const h = LUZ[j.adv] || '#8fa39a'; $('dBilhete').style.setProperty('--c', [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' '));
   const par = (a, b) => b ? `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>` : '';
-  $('bCorpo').innerHTML = `<p class="q">${esc(dia(j, { weekday: 'long', day: 'numeric', month: 'long' }).replace('-feira', '').replace(/^./, x => x.toUpperCase()))}</p>${frente(j, 'h2')}<span class="n">${marcador(j)}</span><p class="l">${compEstadio(j)}</p>${l.com ? `<p class="fr">${esc(l.com)}</p>` : ''}<dl>${par('Onde viste', l.local === 'nao' ? 'Não viste' : NO[l.local].replace('n', 'N'))}${par('Com quem', l.quem?.length && juntos(l.quem))}${par('Nota', l.nota && `${l.nota}, ${NOTAS[l.nota].toLowerCase()}`)}${par('Melhor em campo', l.mvp)}</dl>`;
+  $('bCorpo').innerHTML = `<p class="q">${esc(dia(j, { weekday: 'long', day: 'numeric', month: 'long' }).replace('-feira', '').replace(/^./, x => x.toUpperCase()))}</p>${frente(j, 'h2')}<span class="n">${marcador(j)}</span><p class="l">${compEstadio(j)}</p>${l.com ? `<p class="fr">${esc(l.com)}</p>` : ''}<dl>${par('Onde viste', l.local === 'nao' ? 'Não viste' : NO[l.local].replace('n', 'N'))}${par('Com quem', l.quem?.length && juntos(l.quem))}${par('Nota', l.nota && `${l.nota}, ${NOTAS[l.nota].toLowerCase()}`)}${par('Melhor em campo', l.mvp)}</dl><div id="bGrupo"></div>`; pintaNotas(); leNotas(j.id).then(() => pintaNotas());
 
   $('bErro').textContent = ''; $('bApaga').textContent = 'Apagar'; $('dBilhete').showModal();
 }
+$('bCorpo').onclick = async e => { if (e.target.closest('[data-da]')) { await daNota(bj.id); bj = jogos().find(x => x.id === bj.id) || bj; pintaNotas(); } };
 $('bFecha').onclick = () => $('dBilhete').close(); $('bEdita').onclick = () => { abreFluxo(bj.id); $('dBilhete').close(); };
 $('bApaga').onclick = async () => { const b = $('bApaga'); if (b.textContent !== 'Confirmar') { b.textContent = 'Confirmar'; return; } if (await tiraLog(bj.id, t => $('bErro').textContent = t)) { const c = { ...logs }; delete c[bj.id]; logs = c; $('dBilhete').close(); desenha(); } };
 
@@ -728,7 +819,7 @@ $('fConta').onsubmit=async e=>{e.preventDefault();const nome=$('cNome').value.tr
 $('cApaga').onclick=async()=>{erroC('');const b=$('cApaga');b.disabled=true;
   try{await A.reauthenticateWithCredential(user,A.EmailAuthProvider.credential(user.email,$('cPass').value));
     for(const f of paraDados)f();paraDados=[];paraGrupo?.();paraGrupo=null;pronto=false;paraEsp?.();paraEsp=null;
-    if(perfil?.grupo)await F.deleteDoc(F.doc(fs,'grupos',perfil.grupo,'membros',user.uid));
+    paraNotas?.();paraNotas=null;notasCertas=false;if(perfil?.grupo){await tiraNotas();await F.deleteDoc(F.doc(fs,'grupos',perfil.grupo,'membros',user.uid))}
     for(const c of ['logs','jogos'])for(const d of (await F.getDocs(F.collection(fs,'utilizadores',user.uid,c))).docs)await F.deleteDoc(d.ref);
     await F.deleteDoc(F.doc(fs,'utilizadores',user.uid));await A.deleteUser(user);await limpaAparelho()}
   catch(e){console.error(e);erroC(ERROS[e.code]||'Não consegui apagar tudo. Recarrega a página e tenta outra vez.')}finally{b.disabled=false}};
@@ -753,7 +844,7 @@ $('fEntrada').onsubmit = async e => {
 $('eEsqueci').onclick = async () => { const m = $('eMail').value.trim(); if (!m) return $('eMsg').textContent = 'Escreve primeiro o teu email.'; try { await A.sendPasswordResetEmail(auth, m); $('eMsg').textContent = 'Se houver conta com esse email, vais receber um link. Vê também no spam.'; } catch (x) { $('eMsg').textContent = ERROS[x.code] || 'Não consegui enviar o email.'; } };
 
 function limpa() {
-  for (const f of paraDados) f(); paraDados = []; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; esp = {}; meus = {}; assCam = assJogo = ''; sel = null; proximo = null; aba = 'palpites'; logs = {}; extra = []; pronto = false; perfil = null; grupo = null; membros = []; ultimo = ''; assSorte = ''; avisa('');
+  for (const f of paraDados) f(); paraDados = []; paraGrupo?.(); paraGrupo = null; paraEsp?.(); paraEsp = null; paraNotas?.(); paraNotas = null; quemDeu = {}; notasDe = {}; notasCertas = false; esp = {}; meus = {}; assCam = assJogo = ''; sel = null; proximo = null; aba = 'palpites'; logs = {}; extra = []; pronto = false; logsCertos = false; perfil = null; grupo = null; membros = []; ultimo = ''; assSorte = ''; avisa('');
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
 }
 // Da capa para a app: a bola passa por nós, a luz fica e o Hoje entra por baixo
@@ -773,7 +864,7 @@ async function entra(u) {
   const ouve = (c, k, f) => paraDados.push(F.onSnapshot(F.collection(fs, 'utilizadores', uid, c), { includeMetadataChanges: true }, s => { f(s); chega(k, s); }, erro));
   paraDados.push(() => clearTimeout(t));
   const vazio = s => s.metadata.fromCache && s.empty && !pronto; // Ainda não é a resposta verdadeira
-  ouve('logs', 'a', s => vazio(s) || (logs = Object.fromEntries(s.docs.map(d => [d.id, d.data()]))));
+  ouve('logs', 'a', s => (logsCertos = !s.metadata.fromCache, vazio(s)) || (logs = Object.fromEntries(s.docs.map(d => [d.id, d.data()]))));
   ouve('jogos', 'b', s => vazio(s) || (extra = s.docs.map(d => ({ ...d.data(), id: d.id, gf: null, ga: null })).filter(j => /^\d{4}-\d\d-\d\d$/.test(j.data))));
   try {
     const s = await F.getDoc(F.doc(fs, 'utilizadores', uid)); if (user?.uid !== uid) return;

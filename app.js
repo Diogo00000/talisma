@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=26';
+import { Bola } from './bola.js?v=27';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -175,6 +175,8 @@ const COR = { v: '#2fd68d', e: '#a3b1aa', d: '#ff6f61', x: '#ffffff8a' };
 const LUZ = { 'Estoril Praia': '#ffce1f #1450be', 'Arouca': '#ffce1f #1450be', 'Atlético CP': '#ffce1f #1450be', 'Barcelona': '#a51446 #1446be', 'Roma': '#aa192d #f5aa28', 'Galatasaray': '#b4142d #f7a81b', 'Lens': '#d7141e #ffcd14', 'Marítimo': '#d2142d #0a8246', 'Estrela da Amadora': '#d2142d #0a8246', 'Gil Vicente': '#d2142d #1446be', 'Alverca': '#d2142d #1446be', 'Benfica': '#d7141e', 'Santa Clara': '#d21926', 'Braga': '#d2142d', 'Manchester United': '#d7140f', 'FC Porto': '#0056d6', 'Famalicão': '#1a56c4', 'Manchester City': '#5aaae6', 'Shakhtar': '#f07d00', 'Vitória SC': '#8b9490', 'Nacional': '#8b9490', 'Rio Ave': '#8b9490', 'Moreirense': '#8b9490', 'Casa Pia': '#6f7874', 'Académico de Viseu': '#6f7874', 'LASK': '#6f7874' };
 // "r g b" da cor principal e da segunda; a segunda só existe quando se vê num fundo escuro (branco e preto ficam de fora)
 const luzes = j => (LUZ[j?.adv] || '#6f7874').split(' ').map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' '));
+// A ficha e o registo de um jogo usam as mesmas cores, nos mesmos sítios
+const cores = (id, j) => { const [c, k] = luzes(j), d = $(id); d.style.setProperty('--c', c); d.style.setProperty('--k', k || c); d.classList.toggle('duas', !!k); };
 let proximo = null, sel = null, corLuz = '', assCam = '', assJogo = '';
 const escolhido = js => js.find(j => j.id === sel) || proximo;
 const horaVota = j => j.onde === 'casa' && j.hora && aberto(j) && perfil?.grupo && !espErro;
@@ -680,7 +682,7 @@ function passos() {
 const TIT = { onde: 'Onde viste?', resultado: 'Como ficou?', nota: 'Que nota lhe dás?', mvp: 'Quem foi o melhor?', quem: 'Com quem?' };
 function abreFluxo(id, passo = 'onde') {
   const j = jogos().find(x => x.id === id); if (!j || !pronto) return;
-  fx = { j, d: { quem: [], com: '', mvp: '', nota: null, ...structuredClone(j.log || {}), ...rascunhos.get(id) }, p: passo }; passo_.i = null; $('dFluxo').showModal(); passo_();
+  fx = { j, d: { quem: [], com: '', mvp: '', nota: null, ...structuredClone(j.log || {}), ...rascunhos.get(id) }, p: passo }; passo_.i = null; cores('dFluxo', j); $('dFluxo').showModal(); passo_();
 }
 function abre(id) { const j = jogos().find(x => x.id === id); if (!j || !pronto) return; j.log?.local && j.gf != null ? abreBilhete(j) : j.gf == null && !comecou(j) ? abreIda(j) : abreFluxo(id); }
 const nomes = () => [...new Set(Object.values(logs).flatMap(l => l.quem || []))];
@@ -795,7 +797,7 @@ $('mVolta').onclick = () => { monte.i--; carta(); }; $('mFecha').onclick = () =>
 // ---------- Bilhete ----------
 let bj = null;
 function abreBilhete(j) {
-  bj = j; const l = j.log; const [c1, c2] = luzes(j); $('dBilhete').style.setProperty('--c', c1); $('dBilhete').style.setProperty('--k', c2 || c1); $('dBilhete').classList.toggle('duas', !!c2);
+  bj = j; const l = j.log; cores('dBilhete', j);
   const par = (a, b) => b ? `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>` : '';
   $('bCorpo').innerHTML = `<p class="q">${esc(dia(j, { weekday: 'long', day: 'numeric', month: 'long' }).replace('-feira', '').replace(/^./, x => x.toUpperCase()))}</p>${frente(j, 'h2')}<span class="n">${marcador(j)}</span><p class="l">${compEstadio(j)}</p>${l.com ? `<p class="fr">${esc(l.com)}</p>` : ''}<dl>${par('Onde viste', l.local === 'nao' ? 'Não viste' : NO[l.local].replace('n', 'N'))}${par('Com quem', l.quem?.length && juntos(l.quem))}${par('Nota', l.nota && `${l.nota}, ${NOTAS[l.nota].toLowerCase()}`)}${par('Melhor em campo', l.mvp)}</dl><div id="bGrupo"></div>`; pintaNotas(); leNotas(j.id).then(() => pintaNotas());
 

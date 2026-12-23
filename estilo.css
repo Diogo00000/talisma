@@ -31,8 +31,8 @@ input[type=date],input[type=time]{min-width:0;padding:12px 14px;font-size:17px}i
 /* Véu da cor do fundo: no Hoje, as luzes apagam-se antes do caminho */
 #luz{--fim:495px}#luz::after{content:"";position:absolute;z-index:1;inset:0 0 auto;height:200vh;background:linear-gradient(#07100d00,#07100d33 calc(var(--fim)*.12),#07100d99 calc(var(--fim)*.25),#07100ddd calc(var(--fim)*.34),#07100d calc(var(--fim)*.4));transform:translateY(110vh);transition:transform 1.1s cubic-bezier(.5,.05,.2,1)}body:not(.nacapa)[data-v=hoje] #luz::after{transform:translateY(calc(var(--fim)*.6))}
 .nacapa #l1{transform:translate(70px,40px) scale(1.1)}.nacapa .l2,body:not(.nacapa):not([data-v=hoje]) .l2{opacity:0!important}.nacapa .l2{transform:translateY(-120px)}body:not(.nacapa):not([data-v=hoje]) #l1{opacity:.55}
-/* Jogo fora: as duas luzes trocam de sítio, cada uma para o lado da outra */
-body:not(.nacapa)[data-v=hoje] #luz.fora #l1{transform:translate(calc(100vw + 30px),calc(var(--fim)*.44 - 60px))}#luz.fora .l2{transform:translateX(calc(-100vw - 30px))}
+/* Jogo fora: as duas luzes trocam de sítio, à mesma altura, para o verde ocupar o mesmo espaço em casa e fora */
+body:not(.nacapa)[data-v=hoje] #l1{transform:translateY(calc(var(--fim)*.42 - 60px))}body:not(.nacapa)[data-v=hoje] #luz.fora #l1{transform:translate(calc(100vw + 30px),calc(var(--fim)*.42 - 60px))}#luz.fora .l2{transform:translateX(calc(-100vw - 30px))}
 html:has(body.fixo){overflow:hidden;overscroll-behavior:none}body.fixo{position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none}
 
 /* Capa */
@@ -96,6 +96,8 @@ dl{display:grid;gap:14px}dl div{display:flex;justify-content:space-between;gap:1
 /* Janelas */
 dialog{border:0;padding:0;color:var(--t1);background:var(--fd);max-width:none;max-height:none}dialog::backdrop{background:#020806a8}
 dialog[open]{animation:sobe .5s var(--m)}dialog[open]::backdrop{animation:surge .36s ease-out}dialog.sai{animation:desce .36s cubic-bezier(.4,0,.7,.2) forwards;pointer-events:none}dialog.sai::backdrop{animation:some .36s ease-in forwards}dialog.feito{pointer-events:none}
+/* Ecrãs inteiros: subir é o descer visto ao contrário */
+:is(#dBilhete,#dFluxo,#dMonte)[open]:not(.sai){animation:sobe .36s cubic-bezier(.3,.8,.6,1)}
 @keyframes sobe{from{transform:translateY(min(100%,100dvh))}}@keyframes desce{to{transform:translateY(min(100%,100dvh))}}@keyframes surge{from{opacity:0}}@keyframes some{to{opacity:0}}@keyframes cresce{from{transform:translateY(24px) scale(.94);opacity:0}}@keyframes encolhe{to{transform:translateY(24px) scale(.94);opacity:0}}
 dialog footer{display:flex;gap:10px}dialog footer .ouro{flex:1}.ic{width:44px;height:44px;display:grid;place-items:center;flex:none}.ic svg{width:24px;height:24px}
 .folha{width:min(560px,100%);margin:auto auto 0;border-radius:34px 34px 0 0;max-height:94dvh;overflow:auto;background:var(--sup);scrollbar-width:none}.folha>*{padding:14px 24px calc(var(--baixo) + 16px)}.folha form,.miolo{display:flex;flex-direction:column;gap:20px}.miolo form{padding:0}.folha{overscroll-behavior:none}.folha.puxada{will-change:transform}.folha.puxada.sai{animation:none}.folha.puxada.sai::backdrop{animation:some var(--ms,.26s) linear forwards}.folha.volta{transition:transform .3s var(--m)}.folha>*::before{content:"";width:38px;height:5px;border-radius:3px;background:#ffffff42;align-self:center;flex:none}
@@ -107,7 +109,7 @@ dialog footer{display:flex;gap:10px}dialog footer .ouro{flex:1}.ic{width:44px;he
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#ff8a7d;font-size:16px;font-weight:500;list-style:none}summary::-webkit-details-marker{display:none}details[open]{display:grid;gap:12px}details .bt{margin-top:12px;width:100%}#cSai{align-self:flex-start}
 
 /* Registo passo a passo e jogos antigos */
-#dFluxo,#dMonte,#dBilhete{width:100%;height:100dvh}#dFluxo,#dMonte{background:radial-gradient(circle at 0 0,#00a86b57,#00a86b00 320px),var(--fd)}
+#dFluxo,#dMonte,#dBilhete{width:100%;height:100dvh}#dMonte{background:radial-gradient(circle at 0 0,#00a86b57,#00a86b00 320px),var(--fd)}
 #dFluxo form,#dMonte>div{min-height:100%;max-width:560px;margin:auto;padding:calc(var(--cima) + 12px) 24px calc(var(--baixo) + 14px);display:flex;flex-direction:column}dialog header{display:flex;align-items:center;gap:10px;margin:0 -12px 20px}
 #fProg{flex:1;display:flex;gap:5px}#fProg i{flex:1;height:4px;border-radius:2px;background:#ffffff33;transition:background .3s}#fProg i.on{background:#fff}#mProg{flex:1;text-align:center;font-size:15px;font-weight:500;color:var(--t2)}
 #fJogoTxt{font-size:15px;color:var(--t2);margin-bottom:6px}#fCorpo{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:22px 0}#fCorpo:has([data-m]),#fCorpo:has(#fQuem){justify-content:flex-start}
@@ -118,7 +120,7 @@ input[type=range]{background:none;padding:0;min-height:0;height:52px;margin:0;bo
 #mCarta{flex:1;display:flex;flex-direction:column;justify-content:center;padding:14px 0}.carta{text-align:center;animation:entra .3s var(--m)}@keyframes entra{from{transform:translateX(48px);opacity:0}}.carta .x{font-size:34px;letter-spacing:-.045em;margin:0}.carta .x small{font-size:17px}.carta .n{display:block;font-size:clamp(90px,30vw,118px);line-height:1;font-weight:200;letter-spacing:-.06em;margin:14px 0}.carta p{font-size:15px;color:var(--t2)}.carta p:first-child{font-size:20px;color:#fff;text-align:left}.carta .bt{width:100%}#mResto{margin-top:10px;align-self:center}#mResto[data-c="1"]{color:#ff8a7d}
 
 /* Ficha do jogo */
-#dBilhete{background:radial-gradient(circle at 0 70px,rgba(0,168,107,.62),rgba(0,168,107,0) 300px),radial-gradient(circle at 100% 290px,rgb(var(--c)/.52),rgb(var(--c)/0) 280px),var(--fd);display:none}#dBilhete.duas{background:radial-gradient(circle at 0 70px,rgba(0,168,107,.62),rgba(0,168,107,0) 300px),radial-gradient(circle at 100% 210px,rgb(var(--c)/.56),rgb(var(--c)/0) 270px),radial-gradient(circle at 100% 480px,rgb(var(--k)/.56),rgb(var(--k)/0) 260px),var(--fd)}#dBilhete[open]{display:flex;flex-direction:column;padding:calc(var(--cima) + 30px) max(24px,calc(50% - 256px)) calc(var(--baixo) + 14px);overflow:auto}
+#dBilhete,#dFluxo{background:radial-gradient(circle at 0 70px,rgba(0,168,107,.62),rgba(0,168,107,0) 300px),radial-gradient(circle at 100% 290px,rgb(var(--c)/.52),rgb(var(--c)/0) 280px),var(--fd)}#dBilhete{display:none}#dBilhete.duas,#dFluxo.duas{background:radial-gradient(circle at 0 70px,rgba(0,168,107,.62),rgba(0,168,107,0) 300px),radial-gradient(circle at 100% 210px,rgb(var(--c)/.56),rgb(var(--c)/0) 270px),radial-gradient(circle at 100% 480px,rgb(var(--k)/.56),rgb(var(--k)/0) 260px),var(--fd)}#dBilhete[open]{display:flex;flex-direction:column;padding:calc(var(--cima) + 30px) max(24px,calc(50% - 256px)) calc(var(--baixo) + 14px);overflow:auto}
 #bCorpo{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;outline:0}#bCorpo .q{font-size:16px;font-weight:400;color:var(--t2)}#bCorpo .x{font-size:38px;line-height:1.08;margin:14px 0 0}#bCorpo .x small{font-size:17px}#bCorpo .n{font-size:104px;line-height:1;font-weight:200;letter-spacing:-.06em;margin:10px 0}#bCorpo .fr{font-size:22px;line-height:1.3;font-weight:500;letter-spacing:-.02em;margin-top:40px;text-wrap:balance;overflow-wrap:anywhere}#bCorpo dl{margin:40px 0 24px;gap:15px}#dBilhete .bt{padding-inline:20px}
 
 /* Roda dos milhares */

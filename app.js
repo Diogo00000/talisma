@@ -1,4 +1,4 @@
-import { Bola } from './bola.js?v=24';
+import { Bola } from './bola.js?v=25';
 history.scrollRestoration = 'manual';
 
 const $ = i => document.getElementById(i);
@@ -232,7 +232,7 @@ function desenhaCam(js) {
   // A linha interrompe-se à volta de cada ícone
   $('fio').innerHTML = `<svg width="${W}" height="186" aria-hidden="true"><defs><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="${P[0][0]}" x2="${P[ip][0] + .1}" y1="0" y2="0">${st}</linearGradient><mask id="fu" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="186"><rect width="${W}" height="186" fill="#fff" stroke="none"/>${P.map(p => `<circle class="bu" cx="${p[0]}" cy="${p[1]}" r="19" fill="#000" stroke="none"/>`).join('')}</mask></defs><g mask="url(#fu)"><path d="${curva(P.slice(0, ip + 1))}" stroke="url(#gl)" opacity=".8"/><path d="${curva(P.slice(ip))}" stroke="#ffffff70" stroke-dasharray=".1 7"/></g></svg>`
     + js.map((j, i) => { const px = j.id === proximo?.id, hj = px && j.data === hojeStr(), estado = px ? 'próximo jogo' : j.gf == null ? 'por jogar' : { v: 'vitória', e: 'empate', d: 'derrota' }[letra(j)] + ' ' + marcador(j);
-      return `<button class="p${px ? ' hj' : j.gf == null ? ' fut' : ''}" data-id="${esc(j.id)}" style="left:${P[i][0]}px;--y:${P[i][1]}px;--c:${px ? '#fff' : COR[letra(j)]}" aria-label="${esc(j.adv)}, ${esc(comp(j)[1])}, ${ONDE[j.onde]?.toLowerCase() || ''}, ${esc(dia(j))}, ${estado}"><b>${selo(j)}</b><span>${hj ? 'Hoje' : esc(j.adv)}<small>${esc(comp(j)[1])}, ${j.onde}</small></span></button>`; }).join('');
+      return `<button class="p${px ? ' hj' : j.gf == null ? ' fut' : ''}" data-id="${esc(j.id)}" style="left:${P[i][0]}px;--y:${P[i][1]}px;--c:${px ? '#fff' : COR[letra(j)]}" aria-label="${esc(j.adv)}, ${esc(comp(j)[1])}, ${ONDE[j.onde]?.toLowerCase() || ''}, ${esc(dia(j))}, ${estado}"><b>${selo(j)}</b><span>${hj ? 'Hoje' : esc(j.adv)}<small>${esc(comp(j)[1])}<br>${j.onde}</small></span></button>`; }).join('');
   marcaSel(); if (novo || !sel) centra(false);
 }
 function marcaSel() { const id = sel || proximo?.id, bu = document.querySelectorAll('.bu'); document.querySelectorAll('.p').forEach((p, i) => { const s = p.dataset.id === id; p.classList.toggle('sel', s); p.setAttribute('aria-pressed', s); bu[i].setAttribute('r', s ? 25 : 19); }); }
